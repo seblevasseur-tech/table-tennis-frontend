@@ -79,17 +79,12 @@ const REDUNDANT_META_KEYS = new Set([
                 }
               </div>
 
-              @if (b.composition.plies.length > 0) {
+              @if (bladePlies().length > 0) {
                 <div class="composition-line">
                   <span class="comp-label">Composition :</span>
-                  @for (ply of b.composition.plies; track $index) {
+                  @for (ply of bladePlies(); track $index) {
                     <span class="ply-chip">{{ ply }}</span>
                   }
-                </div>
-              } @else if (b.composition.pliesSummary) {
-                <div class="composition-line">
-                  <span class="comp-label">Composition :</span>
-                  <span class="comp-text">{{ b.composition.pliesSummary }}</span>
                 </div>
               }
 
@@ -136,7 +131,7 @@ const REDUNDANT_META_KEYS = new Set([
               <p class="empty-reviews">Aucun avis renseigné pour le moment.</p>
             } @else {
               <div class="reviews-list">
-                @for (rev of reviews(); track rev.id ?? $index) {
+                @for (rev of reviews(); track $index) {
                   <div class="review-box" [class.expert]="rev.authorType !== 'MANUFACTURER'">
                     <div class="review-head">
                       <span class="author-badge" [class.manuf]="rev.authorType === 'MANUFACTURER'">
@@ -495,6 +490,13 @@ export class TinderCardComponent {
   readonly imageUrl = computed(() =>
     this.api.resolveImageUrl(this.card().blade?.imagePath ?? this.card().rubber?.imagePath)
   );
+  readonly bladePlies = computed<string[]>(() => {
+    const comp = this.card().blade?.composition;
+    if (!comp) return [];
+    if (comp.plies && comp.plies.length > 0) return comp.plies;
+    if (comp.detectedPlies && comp.detectedPlies.length > 0) return comp.detectedPlies;
+    return [];
+  });
   readonly reviews = computed<ReviewDto[]>(() => {
     const c = this.card();
     if (c.reviews && c.reviews.length > 0) return c.reviews;

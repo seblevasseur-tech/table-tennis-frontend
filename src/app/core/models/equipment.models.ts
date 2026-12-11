@@ -37,6 +37,7 @@ export interface BladeCompositionDto {
   construction: BladeConstruction | null;
   plyCount: number | null;
   plies: string[];
+  detectedPlies?: string[];
   pliesSummary: string | null;
 }
 

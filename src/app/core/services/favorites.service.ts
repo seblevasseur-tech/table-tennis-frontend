@@ -14,13 +14,16 @@ export class FavoritesService {
   readonly entries = this.entriesSignal.asReadonly();
 
   constructor() {
-    effect(() => {
-      if (this.auth.isLoggedIn()) {
-        this.refreshFromServer();
-      } else {
-        this.entriesSignal.set([]);
-      }
-    });
+    effect(
+      () => {
+        if (this.auth.isLoggedIn()) {
+          this.refreshFromServer();
+        } else {
+          this.entriesSignal.set([]);
+        }
+      },
+      { allowSignalWrites: true }
+    );
   }
 
   refreshFromServer(): void {
