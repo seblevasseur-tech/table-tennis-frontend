@@ -127,79 +127,97 @@
       <div class="cards-list">
         @if (activeTab() === 'BLADE') {
           @for (item of bladePage()?.items ?? []; track item.id) {
-            <button
-              type="button"
-              class="equip-row"
-              [class.selected]="editingBlade()?.id === item.id"
-              (click)="selectBlade(item.id)">
-              <div class="thumb">
-                @if (item.imagePath) {
-                  <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
-                } @else {
-                  <span>🏓</span>
-                }
-              </div>
-              <div class="row-info">
-                <div class="row-brand">{{ item.brand }}</div>
-                <div class="row-name">{{ item.name }}</div>
-                <div class="row-badges">
-                  @if (item.playStyleCategory) {
-                    <span class="badge cat">{{ formatCategory(item.playStyleCategory) }}</span>
-                  }
-                  @if (item.weightGrams) {
-                    <span class="badge">{{ item.weightGrams }}g</span>
-                  }
-                  @if (item.construction) {
-                    <span class="badge">{{ formatConstruction(item.construction) }}</span>
-                  }
-                  @if (item.hasManufacturerReview) {
-                    <span class="badge rev">Constructeur</span>
-                  }
-                  @if (item.expertReviewCount > 0) {
-                    <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+            <div class="equip-row-wrap" [class.selected]="editingBlade()?.id === item.id">
+              <button
+                type="button"
+                class="equip-row"
+                (click)="selectBlade(item.id)">
+                <div class="thumb">
+                  @if (item.imagePath) {
+                    <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                  } @else {
+                    <span>🏓</span>
                   }
                 </div>
-              </div>
-              <span class="chevron">›</span>
-            </button>
+                <div class="row-info">
+                  <div class="row-brand">{{ item.brand }}</div>
+                  <div class="row-name">{{ item.name }}</div>
+                  <div class="row-badges">
+                    @if (item.playStyleCategory) {
+                      <span class="badge cat">{{ formatCategory(item.playStyleCategory) }}</span>
+                    }
+                    @if (item.weightGrams) {
+                      <span class="badge">{{ item.weightGrams }}g</span>
+                    }
+                    @if (item.construction) {
+                      <span class="badge">{{ formatConstruction(item.construction) }}</span>
+                    }
+                    @if (item.hasManufacturerReview) {
+                      <span class="badge rev">Constructeur</span>
+                    }
+                    @if (item.expertReviewCount > 0) {
+                      <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+                    }
+                  </div>
+                </div>
+                <span class="chevron">›</span>
+              </button>
+              <button
+                type="button"
+                class="btn-similar-icon"
+                (click)="findSimilar('BLADE', item.id, item.name)"
+                title="Modèles similaires"
+                aria-label="Trouver des modèles similaires">
+                🔁
+              </button>
+            </div>
           } @empty {
             <div class="empty-box">Aucun bois trouvé avec ces critères.</div>
           }
         } @else {
           @for (item of rubberPage()?.items ?? []; track item.id) {
-            <button
-              type="button"
-              class="equip-row"
-              [class.selected]="editingRubber()?.id === item.id"
-              (click)="selectRubber(item.id)">
-              <div class="thumb">
-                @if (item.imagePath) {
-                  <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
-                } @else {
-                  <span>🔴</span>
-                }
-              </div>
-              <div class="row-info">
-                <div class="row-brand">{{ item.brand }}</div>
-                <div class="row-name">{{ item.name }}</div>
-                <div class="row-badges">
-                  <span class="badge cat">{{ formatRubberType(item.type) }}</span>
-                  @if (item.playStyleCategory) {
-                    <span class="badge">{{ formatCategory(item.playStyleCategory) }}</span>
-                  }
-                  @if (item.hardness) {
-                    <span class="badge">{{ item.hardness }}</span>
-                  }
-                  @if (item.hasManufacturerReview) {
-                    <span class="badge rev">Constructeur</span>
-                  }
-                  @if (item.expertReviewCount > 0) {
-                    <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+            <div class="equip-row-wrap" [class.selected]="editingRubber()?.id === item.id">
+              <button
+                type="button"
+                class="equip-row"
+                (click)="selectRubber(item.id)">
+                <div class="thumb">
+                  @if (item.imagePath) {
+                    <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                  } @else {
+                    <span>🔴</span>
                   }
                 </div>
-              </div>
-              <span class="chevron">›</span>
-            </button>
+                <div class="row-info">
+                  <div class="row-brand">{{ item.brand }}</div>
+                  <div class="row-name">{{ item.name }}</div>
+                  <div class="row-badges">
+                    <span class="badge cat">{{ formatRubberType(item.type) }}</span>
+                    @if (item.playStyleCategory) {
+                      <span class="badge">{{ formatCategory(item.playStyleCategory) }}</span>
+                    }
+                    @if (item.hardness) {
+                      <span class="badge">{{ item.hardness }}</span>
+                    }
+                    @if (item.hasManufacturerReview) {
+                      <span class="badge rev">Constructeur</span>
+                    }
+                    @if (item.expertReviewCount > 0) {
+                      <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+                    }
+                  </div>
+                </div>
+                <span class="chevron">›</span>
+              </button>
+              <button
+                type="button"
+                class="btn-similar-icon"
+                (click)="findSimilar('RUBBER', item.id, item.name)"
+                title="Modèles similaires"
+                aria-label="Trouver des modèles similaires">
+                🔁
+              </button>
+            </div>
           } @empty {
             <div class="empty-box">Aucun revêtement trouvé avec ces critères.</div>
           }
@@ -243,6 +261,23 @@
       @if (loadingDetail()) {
         <div class="loading-box">Chargement de la fiche...</div>
       } @else {
+        @if (editingBlade()?.id || editingRubber()?.id) {
+          <div class="detail-similar-bar">
+            <button type="button" class="sim-chip primary" (click)="openSimilarForCurrent('SIMILAR')">
+              🔁 Modèles similaires
+            </button>
+            <button type="button" class="sim-chip" (click)="openSimilarForCurrent('MORE_CONTROL')">
+              🎯 + Contrôle
+            </button>
+            <button type="button" class="sim-chip" (click)="openSimilarForCurrent('FASTER')">
+              ⚡ + Rapide
+            </button>
+            <button type="button" class="sim-chip" (click)="openSimilarForCurrent('LIGHTER')">
+              🪶 + Léger
+            </button>
+          </div>
+        }
+
         <fieldset class="detail-scroll" [disabled]="!canEdit()">
           @if (editorError()) {
             <div class="alert-error">{{ editorError() }}</div>

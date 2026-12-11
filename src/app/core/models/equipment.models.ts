@@ -1,5 +1,7 @@
 export type EquipmentTargetType = 'BLADE' | 'RUBBER';
 
+export type SimilarityModifier = 'SIMILAR' | 'MORE_CONTROL' | 'FASTER' | 'LIGHTER';
+
 export type EquipmentCategory =
   | 'DEF'
   | 'ALL_MINUS'
@@ -201,4 +203,43 @@ export function formatAuthorType(t: ReviewAuthorType): string {
     default:
       return 'Reviewer';
   }
+}
+
+export function parseEstimatedSales(metadata: Record<string, string> | null | undefined): number | null {
+  if (!metadata) return null;
+  const raw = metadata['estimatedSales'];
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\u00A0_~+]/g, '');
+  if (!cleaned) return null;
+  if (cleaned.endsWith('m')) {
+    const v = Number(cleaned.slice(0, -1).replace(',', '.'));
+    return Number.isFinite(v) && v > 0 ? Math.round(v * 1_000_000) : null;
+  }
+  if (cleaned.endsWith('k')) {
+    const v = Number(cleaned.slice(0, -1).replace(',', '.'));
+    return Number.isFinite(v) && v > 0 ? Math.round(v * 1_000) : null;
+  }
+  const digits = cleaned.replace(/[,.]/g, '');
+  const val = Number.parseInt(digits, 10);
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+export function formatEstimatedSales(sales: number | null | undefined): string {
+  if (sales == null || !Number.isFinite(sales) || sales <= 0) return '';
+  if (sales >= 1_000_000) {
+    const millions = sales / 1_000_000;
+    const formatted = millions >= 10
+      ? Math.round(millions).toString()
+      : millions.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+    return `~${formatted} M ex.`;
+  }
+  return `~${sales.toLocaleString('fr-FR')} ex.`;
+}
+
+export function formatEstimatedSalesFull(sales: number | null | undefined): string {
+  if (sales == null || !Number.isFinite(sales) || sales <= 0) return '';
+  return `~${sales.toLocaleString('fr-FR')} exemplaires`;
 }

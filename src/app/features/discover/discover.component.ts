@@ -1,7 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { EquipmentCardMatch, EquipmentTargetType } from '../../core/models/equipment.models';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  EquipmentCardMatch,
+  EquipmentTargetType,
+  SimilarityModifier,
+} from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FavoritesService } from '../../core/services/favorites.service';
@@ -68,6 +72,29 @@ interface SuggestionGroup {
               (click)="setTargetType('RUBBER')">
               🔴 Revêtements
             </button>
+          </div>
+        }
+
+        @if (similarSource(); as sim) {
+          <div class="similar-active-bar">
+            <div class="similar-active-head">
+              <span class="similar-active-title">🔁 Équivalents à « {{ sim.name }} »</span>
+              <button type="button" class="similar-clear" (click)="clearSearch()" aria-label="Quitter le mode similaires">✕</button>
+            </div>
+            <div class="similar-mod-pills">
+              <button type="button" [class.active]="similarModifier() === 'SIMILAR'" (click)="changeSimilarModifier('SIMILAR')">
+                Équivalents
+              </button>
+              <button type="button" [class.active]="similarModifier() === 'MORE_CONTROL'" (click)="changeSimilarModifier('MORE_CONTROL')">
+                🎯 + Contrôle
+              </button>
+              <button type="button" [class.active]="similarModifier() === 'FASTER'" (click)="changeSimilarModifier('FASTER')">
+                ⚡ + Rapide
+              </button>
+              <button type="button" [class.active]="similarModifier() === 'LIGHTER'" (click)="changeSimilarModifier('LIGHTER')">
+                🪶 + Léger
+              </button>
+            </div>
           </div>
         }
 
@@ -258,6 +285,60 @@ interface SuggestionGroup {
       color: var(--primary);
       box-shadow: var(--shadow-sm);
     }
+    .similar-active-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 11px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .similar-active-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .similar-active-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #1e40af;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .similar-clear {
+      min-width: 24px;
+      min-height: 24px;
+      border-radius: 999px;
+      border: 1px solid #93c5fd;
+      background: #fff;
+      color: #1e40af;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .similar-mod-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .similar-mod-pills button {
+      min-height: 28px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid #93c5fd;
+      background: #fff;
+      color: #1e40af;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .similar-mod-pills button.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
     .google-bar {
       display: flex;
       gap: 6px;
@@ -445,9 +526,11 @@ interface SuggestionGroup {
     }
   `],
 })
-export class DiscoverComponent {
+export class DiscoverComponent implements OnInit {
   private readonly api = inject(EquipmentApiService);
   private readonly favorites = inject(FavoritesService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly auth = inject(AuthService);
 
   readonly suggestionGroups: SuggestionGroup[] = [
@@ -513,6 +596,8 @@ export class DiscoverComponent {
 
   readonly queryText = signal('');
   readonly targetType = signal<EquipmentTargetType>('BLADE');
+  readonly similarSource = signal<{ id: string; name: string; targetType: EquipmentTargetType } | null>(null);
+  readonly similarModifier = signal<SimilarityModifier>('SIMILAR');
   readonly hasSearched = signal(false);
   readonly showSuggestionsAfterSearch = signal(false);
   readonly loading = signal(false);
@@ -540,34 +625,86 @@ export class DiscoverComponent {
     return idx >= 0 && idx < list.length ? list[idx] : null;
   });
 
+  ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => {
+      const similarTo = params.get('similarTo');
+      const typeParam = params.get('targetType');
+      if (similarTo && (typeParam === 'BLADE' || typeParam === 'RUBBER')) {
+        const modParam = params.get('modifier') as SimilarityModifier | null;
+        const modifier: SimilarityModifier =
+          modParam === 'MORE_CONTROL' || modParam === 'FASTER' || modParam === 'LIGHTER'
+            ? modParam
+            : 'SIMILAR';
+        const name = params.get('name') || 'ce matériel';
+        this.targetType.set(typeParam);
+        this.similarSource.set({ id: similarTo, name, targetType: typeParam });
+        this.similarModifier.set(modifier);
+        this.queryText.set('');
+        this.runSimilarSearch(typeParam, similarTo, modifier);
+      }
+    });
+  }
+
+  changeSimilarModifier(modifier: SimilarityModifier): void {
+    const src = this.similarSource();
+    if (!src) return;
+    this.similarModifier.set(modifier);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        similarTo: src.id,
+        targetType: src.targetType,
+        name: src.name,
+        modifier,
+      },
+      replaceUrl: true,
+    });
+  }
+
+  private runSimilarSearch(targetType: EquipmentTargetType, sourceId: string, modifier: SimilarityModifier): void {
+    this.hint.set(null);
+    this.authPrompt.set(false);
+    this.hasSearched.set(true);
+    this.showSuggestionsAfterSearch.set(false);
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.api.findSimilarCards(targetType, sourceId, modifier, 20).subscribe({
+      next: (results) => {
+        this.cards.set(results);
+        this.currentIndex.set(0);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Impossible de charger les modèles similaires.');
+        this.loading.set(false);
+      },
+    });
+  }
+
   onQueryChange(value: string): void {
     this.queryText.set(value);
     if (this.hint()) this.hint.set(null);
-    if (!value.trim() && this.hasSearched()) {
+    if (!value.trim() && this.hasSearched() && !this.similarSource()) {
       this.clearSearch();
     }
   }
 
   setTargetType(type: EquipmentTargetType): void {
-    if (this.targetType() === type) return;
+    if (this.targetType() === type && !this.similarSource()) return;
     this.targetType.set(type);
-    this.queryText.set('');
-    this.hasSearched.set(false);
-    this.showSuggestionsAfterSearch.set(false);
-    this.cards.set([]);
-    this.currentIndex.set(0);
-    this.error.set(null);
-    this.hint.set(null);
-    this.authPrompt.set(false);
+    this.clearSearch();
   }
 
   applyExample(example: string): void {
+    this.clearSimilarParams();
     this.queryText.set(example);
     this.showSuggestionsAfterSearch.set(false);
     this.runSearch();
   }
 
   clearSearch(): void {
+    this.clearSimilarParams();
     this.queryText.set('');
     this.hasSearched.set(false);
     this.showSuggestionsAfterSearch.set(false);
@@ -576,6 +713,14 @@ export class DiscoverComponent {
     this.error.set(null);
     this.hint.set(null);
     this.authPrompt.set(false);
+  }
+
+  private clearSimilarParams(): void {
+    if (this.similarSource()) {
+      this.similarSource.set(null);
+      this.similarModifier.set('SIMILAR');
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
   }
 
   runSearch(): void {
@@ -591,6 +736,7 @@ export class DiscoverComponent {
       return;
     }
 
+    this.clearSimilarParams();
     this.hint.set(null);
     this.authPrompt.set(false);
     this.hasSearched.set(true);
@@ -631,9 +777,23 @@ export class DiscoverComponent {
       return;
     }
     this.authPrompt.set(false);
-    this.favorites.addMatch(card, this.queryText());
+    const sim = this.similarSource();
+    const savedQuery = sim ? this.formatSimilarLabel(sim.name, this.similarModifier()) : this.queryText();
+    this.favorites.addMatch(card, savedQuery);
     this.showFeedback('Match ajouté à vos favoris');
     this.currentIndex.update((i) => i + 1);
+  }
+
+  private formatSimilarLabel(name: string, modifier: SimilarityModifier): string {
+    const suffix =
+      modifier === 'MORE_CONTROL'
+        ? ' (+ Contrôle)'
+        : modifier === 'FASTER'
+          ? ' (+ Rapide)'
+          : modifier === 'LIGHTER'
+            ? ' (+ Léger)'
+            : '';
+    return `Similaires à ${name}${suffix}`;
   }
 
   restartDeck(): void {

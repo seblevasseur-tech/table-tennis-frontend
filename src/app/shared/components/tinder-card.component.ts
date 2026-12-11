@@ -1,15 +1,21 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   EquipmentCardMatch,
   ReviewDto,
+  SimilarityModifier,
   formatAuthorType,
   formatCategory,
+  formatEstimatedSales,
+  formatEstimatedSalesFull,
   formatRubberType,
+  parseEstimatedSales,
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
 
 const REDUNDANT_META_KEYS = new Set([
   'sourceUrl',
+  'estimatedSales',
   'speed',
   'control',
   'spin',
@@ -46,6 +52,15 @@ const REDUNDANT_META_KEYS = new Set([
             </div>
             <div class="brand-name">{{ equipmentBrand() }}</div>
             <h2 class="equip-name">{{ equipmentName() }}</h2>
+            @if (estimatedSales() !== null) {
+              <div
+                class="sales-badge"
+                [class.bestseller]="isBestSeller()"
+                [title]="'Estimation mondiale cumulée : ' + estimatedSalesFull() + ' (influence le score de match)'">
+                <span class="sales-icon">{{ isBestSeller() ? '🔥' : '📊' }}</span>
+                <span>Ventes est. : <strong>{{ estimatedSalesLabel() }}</strong></span>
+              </div>
+            }
           </div>
         </div>
 
@@ -155,6 +170,30 @@ const REDUNDANT_META_KEYS = new Set([
               </div>
             }
           </section>
+
+          <!-- Raccourcis « Trouver des équivalents » (pgvector + plis) -->
+          @if (equipmentId()) {
+            <section class="section similar-section">
+              <div class="similar-row">
+                <button
+                  type="button"
+                  class="similar-btn primary"
+                  (click)="findSimilar('SIMILAR')"
+                  title="Trouver des modèles équivalents">
+                  🔁 Modèles similaires
+                </button>
+                <button type="button" class="similar-btn" (click)="findSimilar('MORE_CONTROL')">
+                  🎯 + Contrôle
+                </button>
+                <button type="button" class="similar-btn" (click)="findSimilar('FASTER')">
+                  ⚡ + Rapide
+                </button>
+                <button type="button" class="similar-btn" (click)="findSimilar('LIGHTER')">
+                  🪶 + Léger
+                </button>
+              </div>
+            </section>
+          }
 
           <!-- Métadonnées complémentaires repliables pour économiser l'espace -->
           @if (metadataEntries().length > 0) {
@@ -269,6 +308,32 @@ const REDUNDANT_META_KEYS = new Set([
       font-size: 16px;
       line-height: 1.2;
       color: var(--text);
+    }
+    .sales-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      align-self: flex-start;
+      margin-top: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      line-height: 1.3;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+    .sales-badge.bestseller {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .sales-badge strong {
+      font-weight: 800;
+    }
+    .sales-icon {
+      font-size: 11px;
+      line-height: 1;
     }
     .card-body {
       padding: 10px 12px 12px;
@@ -437,6 +502,35 @@ const REDUNDANT_META_KEYS = new Set([
       font-size: 12.5px;
       color: var(--text-muted);
     }
+    .similar-section {
+      padding-top: 8px;
+    }
+    .similar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .similar-btn {
+      min-height: 32px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .similar-btn.primary {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--primary);
+    }
+    .similar-btn:active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
     .meta-section {
       padding-top: 6px;
     }
@@ -475,6 +569,7 @@ const REDUNDANT_META_KEYS = new Set([
 })
 export class TinderCardComponent {
   private readonly api = inject(EquipmentApiService);
+  private readonly router = inject(Router);
 
   readonly card = input.required<EquipmentCardMatch>();
   readonly showExtraMeta = signal(false);
@@ -482,6 +577,7 @@ export class TinderCardComponent {
   readonly formatRubberType = formatRubberType;
   readonly formatAuthorType = formatAuthorType;
 
+  readonly equipmentId = computed(() => this.card().blade?.id ?? this.card().rubber?.id ?? null);
   readonly equipmentBrand = computed(() => this.card().blade?.brand ?? this.card().rubber?.brand ?? '');
   readonly equipmentName = computed(() => this.card().blade?.name ?? this.card().rubber?.name ?? '');
   readonly categoryLabel = computed(() =>
@@ -506,6 +602,17 @@ export class TinderCardComponent {
     const meta = this.card().blade?.metadata ?? this.card().rubber?.metadata ?? {};
     return Object.entries(meta).filter(([k]) => !REDUNDANT_META_KEYS.has(k));
   });
+  readonly estimatedSales = computed<number | null>(() => {
+    const meta = this.card().blade?.metadata ?? this.card().rubber?.metadata;
+    return parseEstimatedSales(meta);
+  });
+  readonly estimatedSalesLabel = computed(() => formatEstimatedSales(this.estimatedSales()));
+  readonly estimatedSalesFull = computed(() => formatEstimatedSalesFull(this.estimatedSales()));
+  readonly isBestSeller = computed(() => {
+    const sales = this.estimatedSales();
+    if (sales == null) return false;
+    return this.card().targetType === 'BLADE' ? sales >= 200_000 : sales >= 1_200_000;
+  });
 
   constructor() {
     effect(
@@ -515,6 +622,19 @@ export class TinderCardComponent {
       },
       { allowSignalWrites: true }
     );
+  }
+
+  findSimilar(modifier: SimilarityModifier): void {
+    const id = this.equipmentId();
+    if (!id) return;
+    this.router.navigate(['/discover'], {
+      queryParams: {
+        similarTo: id,
+        targetType: this.card().targetType,
+        name: this.equipmentName(),
+        modifier,
+      },
+    });
   }
 
   splitBullets(content: string): string[] {

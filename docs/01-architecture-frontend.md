@@ -55,6 +55,7 @@ src/app
      1. **Le matériel dans son entièreté** (`Blade` ou `Rubber` complet : photo HD, nom, marque de couleur distincte, catégorie, toutes les specs et métadonnées).
      2. **Les informations de correspondance (`matchInfo`)** : `% match` par rapport à la recherche + badges des critères matchés.
      3. **La liste complète des avis** (experts + constructeur en bullet points).
+     4. **Raccourcis « Trouver des équivalents » (`🔁 Modèles similaires`)** : lance une recherche par similarité vectorielle (`pgvector`) + plis/specs avec 3 raccourcis rapides (`🎯 + Contrôle`, `⚡ + Rapide`, `🪶 + Léger`), également accessible par un bouton icône rapide sur chaque ligne du **Catalogue** et depuis la fiche détail.
 4. **Historique des matchs (`match-history`)** :
    - Réservé aux utilisateurs connectés (`USER`+) : hors connexion, l'onglet `Matchs` est masqué dans la barre inférieure (et l'accès direct à `/favorites` ou le clic sur le bouton `Match` d'une fiche invite explicitement à se connecter). Une fois connecté, affiche les matchs enregistrés avec la **requête de recherche associée** et permet de supprimer chaque match en un geste.
 5. **Gestion des utilisateurs (`user-admin`)** :

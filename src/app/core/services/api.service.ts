@@ -14,6 +14,7 @@ import {
   RubberSummary,
   RubberType,
   SavedMatchEntry,
+  SimilarityModifier,
 } from '../models/equipment.models';
 import { UserProfile, UserRole } from './auth.service';
 
@@ -105,6 +106,20 @@ export class EquipmentApiService {
       .set('limit', filters.limit ?? 20);
     if (filters.query?.trim()) params = params.set('query', filters.query.trim());
     return this.http.get<EquipmentCardMatch[]>(`${this.baseUrl}/api/discover`, { params });
+  }
+
+  findSimilarCards(
+    targetType: EquipmentTargetType,
+    id: string,
+    modifier: SimilarityModifier = 'SIMILAR',
+    limit = 20
+  ): Observable<EquipmentCardMatch[]> {
+    const params = new HttpParams()
+      .set('targetType', targetType)
+      .set('id', id)
+      .set('modifier', modifier)
+      .set('limit', limit);
+    return this.http.get<EquipmentCardMatch[]>(`${this.baseUrl}/api/discover/similar`, { params });
   }
 
   listMyMatches(): Observable<SavedMatchEntry[]> {

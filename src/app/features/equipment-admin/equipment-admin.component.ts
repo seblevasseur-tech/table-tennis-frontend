@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import {
   BladeConstruction,
   BladeDetail,
@@ -16,6 +17,7 @@ import {
   RubberDetail,
   RubberSummary,
   RubberType,
+  SimilarityModifier,
   formatAuthorType,
   formatCategory,
   formatConstruction,
@@ -39,6 +41,7 @@ interface MetadataEntry {
 })
 export class EquipmentAdminComponent implements OnInit {
   private readonly api = inject(EquipmentApiService);
+  private readonly router = inject(Router);
   readonly auth = inject(AuthService);
   readonly canEdit = this.auth.isReviewer;
 
@@ -675,6 +678,35 @@ export class EquipmentAdminComponent implements OnInit {
       manuf: this.manufacturerReview(),
       experts: this.expertReviews(),
     });
+  }
+
+  findSimilar(
+    targetType: EquipmentTargetType,
+    id: string | null,
+    name: string,
+    modifier: SimilarityModifier = 'SIMILAR'
+  ): void {
+    if (!id) return;
+    this.router.navigate(['/discover'], {
+      queryParams: {
+        similarTo: id,
+        targetType,
+        name,
+        modifier,
+      },
+    });
+  }
+
+  openSimilarForCurrent(modifier: SimilarityModifier = 'SIMILAR'): void {
+    const b = this.editingBlade();
+    if (b?.id) {
+      this.findSimilar('BLADE', b.id, b.name, modifier);
+      return;
+    }
+    const r = this.editingRubber();
+    if (r?.id) {
+      this.findSimilar('RUBBER', r.id, r.name, modifier);
+    }
   }
 
   splitBullets(content: string): string[] {
