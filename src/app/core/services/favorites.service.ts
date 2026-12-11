@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { EquipmentCardMatch, SavedMatchEntry } from '../models/equipment.models';
+import { EquipmentCardMatch, EquipmentTargetType, SavedMatchEntry } from '../models/equipment.models';
 import { EquipmentApiService } from './api.service';
 import { AuthService } from './auth.service';
 
@@ -31,6 +31,50 @@ export class FavoritesService {
       next: (list) => this.entriesSignal.set(list),
       error: () => {},
     });
+  }
+
+  findMatchEntry(targetType: EquipmentTargetType, targetId: string | null | undefined): SavedMatchEntry | undefined {
+    if (!targetId) return undefined;
+    return this.entriesSignal().find(
+      (e) =>
+        e.card.targetType === targetType &&
+        (e.card.blade?.id === targetId || e.card.rubber?.id === targetId)
+    );
+  }
+
+  isMatched(targetType: EquipmentTargetType, targetId: string | null | undefined): boolean {
+    return this.findMatchEntry(targetType, targetId) !== undefined;
+  }
+
+  addFromCatalog(params: {
+    targetType: EquipmentTargetType;
+    targetId: string;
+    searchQuery?: string;
+    highlights?: string[];
+    onSuccess?: () => void;
+    onError?: () => void;
+  }): void {
+    if (!this.auth.isLoggedIn() || !params.targetId) return;
+    this.api
+      .saveMatch({
+        searchQuery: (params.searchQuery || 'Ajouté depuis le catalogue').trim(),
+        targetType: params.targetType,
+        targetId: params.targetId,
+        matchPercentage: 100,
+        matchedHighlights: params.highlights?.length ? params.highlights : ['Catalogue'],
+      })
+      .subscribe({
+        next: (saved) => {
+          const exists = this.entriesSignal().some((e) => e.id === saved.id);
+          if (!exists) {
+            this.entriesSignal.set([saved, ...this.entriesSignal()]);
+          }
+          params.onSuccess?.();
+        },
+        error: () => {
+          params.onError?.();
+        },
+      });
   }
 
   addMatch(card: EquipmentCardMatch, searchQuery: string): void {
