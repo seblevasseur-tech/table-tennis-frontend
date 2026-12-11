@@ -9,6 +9,9 @@ const distDir = path.resolve(__dirname, 'dist', 'table-tennis-frontend');
 const indexFile = path.join(distDir, 'index.html');
 const port = Number(process.env.PORT || 4200);
 const host = '0.0.0.0';
+const backendBaseUrl = (
+  process.env.BACKEND_URL || 'https://table-tennis-backend-production.up.railway.app'
+).replace(/\/+$/, '');
 
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -26,6 +29,14 @@ const mimeTypes = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+function escapeHtmlAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function sendFile(res, filePath, isIndex = false) {
   const ext = path.extname(filePath).toLowerCase();
@@ -48,6 +59,81 @@ function sendFile(res, filePath, isIndex = false) {
   });
 }
 
+async function sendShareableIndex(req, res, targetType, slug) {
+  let html;
+  try {
+    html = fs.readFileSync(indexFile, 'utf8');
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
+    return;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const apiPath = targetType === 'blade' ? 'blade' : 'rubber';
+    const apiRes = await fetch(
+      `${backendBaseUrl}/api/equipment/${apiPath}/${encodeURIComponent(slug)}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+
+    if (apiRes.ok) {
+      const data = await apiRes.json();
+      const title = `${data.name} — PingMatch`;
+      const parts = [];
+      parts.push(targetType === 'blade' ? 'Bois' : 'Revêtement');
+      if (data.playStyleCategory) {
+        parts.push(String(data.playStyleCategory).replace('_MINUS', '-').replace('_PLUS', '+'));
+      }
+      if (data.weightGrams) parts.push(`${data.weightGrams}g`);
+      if (data.hardness) parts.push(`Dureté ${data.hardness}`);
+      const plies =
+        data.composition?.plies?.length > 0
+          ? data.composition.plies
+          : data.composition?.detectedPlies || [];
+      if (plies.length > 0) parts.push(`Plis : ${plies.join(', ')}`);
+      const reviewCount = Array.isArray(data.reviews) ? data.reviews.length : 0;
+      if (reviewCount > 0) parts.push(`${reviewCount} avis`);
+
+      const description = `${parts.join(' · ')} — Fiche complète sur PingMatch`;
+      const imageUrl = data.imagePath
+        ? data.imagePath.startsWith('http')
+          ? data.imagePath
+          : `${backendBaseUrl}${data.imagePath.startsWith('/') ? '' : '/'}${data.imagePath}`
+        : '';
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const reqHost = req.headers['x-forwarded-host'] || req.headers.host || '';
+      const canonicalUrl = reqHost ? `${proto}://${reqHost}/${targetType}/${encodeURIComponent(slug)}` : '';
+
+      const ogTags = [
+        `<meta property="og:type" content="website">`,
+        `<meta property="og:site_name" content="PingMatch">`,
+        `<meta property="og:title" content="${escapeHtmlAttr(title)}">`,
+        `<meta property="og:description" content="${escapeHtmlAttr(description)}">`,
+        imageUrl ? `<meta property="og:image" content="${escapeHtmlAttr(imageUrl)}">` : '',
+        canonicalUrl ? `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}">` : '',
+        `<meta name="twitter:card" content="summary_large_image">`,
+      ]
+        .filter(Boolean)
+        .join('\n  ');
+
+      html = html
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`)
+        .replace('</head>', `  ${ogTags}\n</head>`);
+    }
+  } catch {
+    // Graceful fallback to plain SPA index.html if backend is slow or unreachable
+  }
+
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+  });
+  res.end(html);
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   let safePath;
@@ -64,6 +150,13 @@ const server = http.createServer((req, res) => {
 
   if (candidate.startsWith(distDir) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
     sendFile(res, candidate, candidate === indexFile);
+    return;
+  }
+
+  // Enrich OpenGraph meta tags for direct shared links (/blade/:slug, /rubber/:slug)
+  const shareMatch = safePath.match(/^\/(blade|rubber)\/([^/]+)\/?$/);
+  if (shareMatch) {
+    sendShareableIndex(req, res, shareMatch[1], shareMatch[2]);
     return;
   }
 

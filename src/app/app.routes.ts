@@ -8,6 +8,22 @@ export const routes: Routes = [
       import('./features/discover/discover.component').then((m) => m.DiscoverComponent),
   },
   {
+    path: 'blade/:slug',
+    loadComponent: () =>
+      import('./features/equipment-detail/equipment-detail.component').then(
+        (m) => m.EquipmentDetailComponent
+      ),
+    data: { targetType: 'BLADE' },
+  },
+  {
+    path: 'rubber/:slug',
+    loadComponent: () =>
+      import('./features/equipment-detail/equipment-detail.component').then(
+        (m) => m.EquipmentDetailComponent
+      ),
+    data: { targetType: 'RUBBER' },
+  },
+  {
     path: 'admin',
     loadComponent: () =>
       import('./features/equipment-admin/equipment-admin.component').then(

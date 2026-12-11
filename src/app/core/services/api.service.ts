@@ -58,6 +58,10 @@ export class EquipmentApiService {
     return this.http.get<BladeDetail>(`${this.baseUrl}/api/admin/blades/${id}`);
   }
 
+  getBladeBySlug(slug: string): Observable<BladeDetail> {
+    return this.http.get<BladeDetail>(`${this.baseUrl}/api/equipment/blade/${encodeURIComponent(slug)}`);
+  }
+
   saveBlade(detail: BladeDetail): Observable<BladeDetail> {
     if (detail.id) {
       return this.http.put<BladeDetail>(`${this.baseUrl}/api/admin/blades/${detail.id}`, detail);
@@ -87,6 +91,10 @@ export class EquipmentApiService {
 
   getRubberDetail(id: string): Observable<RubberDetail> {
     return this.http.get<RubberDetail>(`${this.baseUrl}/api/admin/rubbers/${id}`);
+  }
+
+  getRubberBySlug(slug: string): Observable<RubberDetail> {
+    return this.http.get<RubberDetail>(`${this.baseUrl}/api/equipment/rubber/${encodeURIComponent(slug)}`);
   }
 
   saveRubber(detail: RubberDetail): Observable<RubberDetail> {

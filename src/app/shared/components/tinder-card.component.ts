@@ -8,14 +8,18 @@ import {
   formatCategory,
   formatEstimatedSales,
   formatEstimatedSalesFull,
+  formatRecentPopularity,
   formatRubberType,
   parseEstimatedSales,
+  parseRecentPopularity,
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
+import { ShareService } from '../../core/services/share.service';
 
 const REDUNDANT_META_KEYS = new Set([
   'sourceUrl',
   'estimatedSales',
+  'recentPopularity',
   'speed',
   'control',
   'spin',
@@ -44,21 +48,47 @@ const REDUNDANT_META_KEYS = new Set([
 
           <div class="header-info">
             <div class="pills-row">
-              <span class="match-pill">{{ c.matchInfo.matchPercentage }}% match</span>
+              @if (showMatchBadge()) {
+                <span class="match-pill">{{ c.matchInfo.matchPercentage }}% match</span>
+              }
               <span class="type-pill">{{ c.targetType === 'BLADE' ? 'Bois' : 'Revêtement' }}</span>
               @if (categoryLabel()) {
                 <span class="cat-badge">{{ categoryLabel() }}</span>
               }
+              @if (equipmentSlug()) {
+                <button
+                  type="button"
+                  class="share-card-btn"
+                  [class.copied]="shareState() === 'copied'"
+                  (click)="shareCard()"
+                  title="Partager cette fiche"
+                  aria-label="Partager cette fiche">
+                  {{ shareState() === 'copied' ? '✓ Copié' : '📤 Partager' }}
+                </button>
+              }
             </div>
             <div class="brand-name">{{ equipmentBrand() }}</div>
             <h2 class="equip-name">{{ equipmentName() }}</h2>
-            @if (estimatedSales() !== null) {
-              <div
-                class="sales-badge"
-                [class.bestseller]="isBestSeller()"
-                [title]="'Estimation mondiale cumulée : ' + estimatedSalesFull() + ' (influence le score de match)'">
-                <span class="sales-icon">{{ isBestSeller() ? '🔥' : '📊' }}</span>
-                <span>Ventes est. : <strong>{{ estimatedSalesLabel() }}</strong></span>
+            @if (estimatedSales() !== null || recentPopularity() !== null) {
+              <div class="popularity-row">
+                @if (estimatedSales() !== null) {
+                  <div
+                    class="sales-badge"
+                    [class.bestseller]="isBestSeller()"
+                    [title]="'Estimation mondiale cumulée : ' + estimatedSalesFull() + ' (influence le score de match)'">
+                    <span class="sales-icon">{{ isBestSeller() ? '🔥' : '📊' }}</span>
+                    <span>Ventes est. : <strong>{{ estimatedSalesLabel() }}</strong></span>
+                  </div>
+                }
+                @if (recentPopularity() !== null) {
+                  <div
+                    class="trend-badge"
+                    [class.trending]="isTrending()"
+                    [title]="'Popularité estimée sur les 12 derniers mois : ' + recentPopularityLabel() + ' (influence le score de match)'">
+                    <span class="sales-icon">{{ isTrending() ? '⚡' : '📈' }}</span>
+                    <span>12 mois : <strong>{{ recentPopularityLabel() }}</strong></span>
+                  </div>
+                }
               </div>
             }
           </div>
@@ -295,6 +325,29 @@ const REDUNDANT_META_KEYS = new Set([
       padding: 2px 7px;
       border-radius: 6px;
     }
+    .share-card-btn {
+      margin-left: auto;
+      min-height: 26px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    .share-card-btn.copied {
+      background: var(--success-soft);
+      border-color: #86efac;
+      color: var(--success);
+    }
+    .share-card-btn:active {
+      background: #eff6ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
     .brand-name {
       color: var(--brand-accent);
       font-weight: 800;
@@ -309,12 +362,18 @@ const REDUNDANT_META_KEYS = new Set([
       line-height: 1.2;
       color: var(--text);
     }
-    .sales-badge {
+    .popularity-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 3px;
+    }
+    .sales-badge,
+    .trend-badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      align-self: flex-start;
-      margin-top: 3px;
       padding: 2px 8px;
       border-radius: 999px;
       font-size: 11px;
@@ -328,7 +387,13 @@ const REDUNDANT_META_KEYS = new Set([
       border-color: #fcd34d;
       color: #92400e;
     }
-    .sales-badge strong {
+    .trend-badge.trending {
+      background: #fdf2f8;
+      border-color: #f9a8d4;
+      color: #9d174d;
+    }
+    .sales-badge strong,
+    .trend-badge strong {
       font-weight: 800;
     }
     .sales-icon {
@@ -570,14 +635,18 @@ const REDUNDANT_META_KEYS = new Set([
 export class TinderCardComponent {
   private readonly api = inject(EquipmentApiService);
   private readonly router = inject(Router);
+  private readonly shareService = inject(ShareService);
 
   readonly card = input.required<EquipmentCardMatch>();
+  readonly showMatchBadge = input(true);
   readonly showExtraMeta = signal(false);
+  readonly shareState = signal<'idle' | 'copied'>('idle');
 
   readonly formatRubberType = formatRubberType;
   readonly formatAuthorType = formatAuthorType;
 
   readonly equipmentId = computed(() => this.card().blade?.id ?? this.card().rubber?.id ?? null);
+  readonly equipmentSlug = computed(() => this.card().blade?.slug ?? this.card().rubber?.slug ?? null);
   readonly equipmentBrand = computed(() => this.card().blade?.brand ?? this.card().rubber?.brand ?? '');
   readonly equipmentName = computed(() => this.card().blade?.name ?? this.card().rubber?.name ?? '');
   readonly categoryLabel = computed(() =>
@@ -613,6 +682,15 @@ export class TinderCardComponent {
     if (sales == null) return false;
     return this.card().targetType === 'BLADE' ? sales >= 200_000 : sales >= 1_200_000;
   });
+  readonly recentPopularity = computed<number | null>(() => {
+    const meta = this.card().blade?.metadata ?? this.card().rubber?.metadata;
+    return parseRecentPopularity(meta);
+  });
+  readonly recentPopularityLabel = computed(() => formatRecentPopularity(this.recentPopularity()));
+  readonly isTrending = computed(() => {
+    const score = this.recentPopularity();
+    return score !== null && score >= 8.5;
+  });
 
   constructor() {
     effect(
@@ -622,6 +700,21 @@ export class TinderCardComponent {
       },
       { allowSignalWrites: true }
     );
+  }
+
+  async shareCard(): Promise<void> {
+    const slug = this.equipmentSlug();
+    if (!slug) return;
+    const outcome = await this.shareService.shareEquipment({
+      targetType: this.card().targetType,
+      slug,
+      brand: this.equipmentBrand(),
+      name: this.equipmentName(),
+    });
+    if (outcome === 'copied') {
+      this.shareState.set('copied');
+      setTimeout(() => this.shareState.set('idle'), 2200);
+    }
   }
 
   findSimilar(modifier: SimilarityModifier): void {

@@ -25,6 +25,7 @@ import {
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ShareService } from '../../core/services/share.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 
 interface MetadataEntry {
@@ -42,6 +43,7 @@ interface MetadataEntry {
 export class EquipmentAdminComponent implements OnInit {
   private readonly api = inject(EquipmentApiService);
   private readonly router = inject(Router);
+  private readonly shareService = inject(ShareService);
   readonly auth = inject(AuthService);
   readonly canEdit = this.auth.isReviewer;
 
@@ -695,6 +697,30 @@ export class EquipmentAdminComponent implements OnInit {
         modifier,
       },
     });
+  }
+
+  async shareCurrent(): Promise<void> {
+    const b = this.editingBlade();
+    if (b?.slug) {
+      const outcome = await this.shareService.shareEquipment({
+        targetType: 'BLADE',
+        slug: b.slug,
+        brand: b.brand,
+        name: b.name,
+      });
+      if (outcome === 'copied') this.showToast('🔗 Lien de la fiche copié !');
+      return;
+    }
+    const r = this.editingRubber();
+    if (r?.slug) {
+      const outcome = await this.shareService.shareEquipment({
+        targetType: 'RUBBER',
+        slug: r.slug,
+        brand: r.brand,
+        name: r.name,
+      });
+      if (outcome === 'copied') this.showToast('🔗 Lien de la fiche copié !');
+    }
   }
 
   openSimilarForCurrent(modifier: SimilarityModifier = 'SIMILAR'): void {

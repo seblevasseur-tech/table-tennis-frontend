@@ -243,3 +243,23 @@ export function formatEstimatedSalesFull(sales: number | null | undefined): stri
   if (sales == null || !Number.isFinite(sales) || sales <= 0) return '';
   return `~${sales.toLocaleString('fr-FR')} exemplaires`;
 }
+
+export function parseRecentPopularity(metadata: Record<string, string> | null | undefined): number | null {
+  if (!metadata) return null;
+  const raw = metadata['recentPopularity'];
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace('/10', '')
+    .replace(/\s+/g, '')
+    .replace(',', '.');
+  const val = Number(cleaned);
+  if (!Number.isFinite(val) || val < 0 || val > 10) return null;
+  return Math.round(val * 10) / 10;
+}
+
+export function formatRecentPopularity(score: number | null | undefined): string {
+  if (score == null || !Number.isFinite(score)) return '';
+  return `${score.toFixed(1).replace('.', ',')}/10`;
+}
