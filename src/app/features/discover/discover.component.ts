@@ -23,11 +23,30 @@ interface SuggestionGroup {
         <div class="hero-top">
           <div>
             <h1>PingMatch</h1>
-            <p class="subtitle">Recherche libre sur données fiables & avis d'experts</p>
+            <p class="subtitle">Choisissez Bois ou Revêtements, puis décrivez votre besoin</p>
           </div>
           @if (hasSearched()) {
             <button type="button" class="btn-reset" (click)="clearSearch()">✕ Effacer</button>
           }
+        </div>
+
+        <div class="type-pills" role="tablist" aria-label="Type de matériel recherché">
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="targetType() === 'BLADE'"
+            [class.active]="targetType() === 'BLADE'"
+            (click)="setTargetType('BLADE')">
+            🏓 Bois
+          </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="targetType() === 'RUBBER'"
+            [class.active]="targetType() === 'RUBBER'"
+            (click)="setTargetType('RUBBER')">
+            🔴 Revêtements
+          </button>
         </div>
 
         <form class="google-bar" (ngSubmit)="runSearch()">
@@ -36,34 +55,30 @@ interface SuggestionGroup {
             name="q"
             [ngModel]="queryText()"
             (ngModelChange)="onQueryChange($event)"
-            placeholder="Ex : Bois carbone interne 86g contrôle topspin..." />
+            [placeholder]="searchPlaceholder()" />
           <button type="submit">Chercher</button>
         </form>
-
-        <div class="type-pills">
-          <button type="button" [class.active]="targetType() === ''" (click)="setTargetType('')">Tout</button>
-          <button type="button" [class.active]="targetType() === 'BLADE'" (click)="setTargetType('BLADE')">Bois</button>
-          <button type="button" [class.active]="targetType() === 'RUBBER'" (click)="setTargetType('RUBBER')">Revêtements</button>
-        </div>
 
         @if (hasSearched()) {
           <button
             type="button"
             class="suggestions-toggle"
             (click)="showSuggestionsAfterSearch.set(!showSuggestionsAfterSearch())">
-            💡 {{ showSuggestionsAfterSearch() ? 'Masquer les suggestions' : 'Voir d’autres suggestions de recherche' }}
+            💡 {{ showSuggestionsAfterSearch() ? 'Masquer les suggestions' : 'Voir d’autres suggestions ' + (targetType() === 'BLADE' ? 'de bois' : 'de revêtements') }}
           </button>
         }
 
         @if (!hasSearched() || showSuggestionsAfterSearch()) {
           <div class="suggestions-panel">
-            <div class="suggestions-intro">Idées de recherche — touchez un exemple pour lancer :</div>
+            <div class="suggestions-intro">
+              Suggestions {{ targetType() === 'BLADE' ? 'Bois' : 'Revêtements' }} — touchez un exemple pour lancer :
+            </div>
             @for (group of visibleSuggestionGroups(); track group.label) {
               <div class="suggestion-group">
                 <div class="group-title">{{ group.label }}</div>
                 <div class="examples">
                   @for (ex of group.queries; track ex) {
-                    <button type="button" class="example-chip" (click)="applyExample(ex, group.targetType)">
+                    <button type="button" class="example-chip" (click)="applyExample(ex)">
                       {{ ex }}
                     </button>
                   }
@@ -91,7 +106,7 @@ interface SuggestionGroup {
 
       @if (hasSearched()) {
         @if (loading()) {
-          <div class="state-box">Analyse de la base en cours...</div>
+          <div class="state-box">Analyse des {{ targetType() === 'BLADE' ? 'bois' : 'revêtements' }} en cours...</div>
         } @else {
           @if (currentCard(); as card) {
             <div class="deck-meta">
@@ -112,7 +127,7 @@ interface SuggestionGroup {
           } @else {
             <div class="state-box">
               @if (cards().length === 0) {
-                <p>Aucun matériel ne correspond à cette recherche. Essayez d'autres mots-clés ou une suggestion ci-dessus.</p>
+                <p>Aucun {{ targetType() === 'BLADE' ? 'bois' : 'revêtement' }} ne correspond à cette recherche. Essayez d'autres mots-clés ou une suggestion ci-dessus.</p>
               } @else {
                 <p>Vous avez parcouru toutes les fiches de cette recherche.</p>
                 <button type="button" class="btn-retry" (click)="restartDeck()">Revoir les fiches</button>
@@ -174,6 +189,29 @@ interface SuggestionGroup {
       font-weight: 700;
       flex-shrink: 0;
     }
+    .type-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .type-pills button {
+      min-height: 40px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .type-pills button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
     .google-bar {
       display: flex;
       gap: 6px;
@@ -197,25 +235,6 @@ interface SuggestionGroup {
       font-weight: 700;
       font-size: 14px;
     }
-    .type-pills {
-      display: flex;
-      gap: 6px;
-    }
-    .type-pills button {
-      flex: 1;
-      min-height: 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-muted);
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-    .type-pills button.active {
-      background: #eff6ff;
-      border-color: var(--primary);
-      color: var(--primary);
-    }
     .suggestions-toggle {
       align-self: flex-start;
       background: none;
@@ -229,7 +248,7 @@ interface SuggestionGroup {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding-top: 4px;
+      padding-top: 6px;
       border-top: 1px solid var(--border);
     }
     .suggestions-intro {
@@ -390,7 +409,7 @@ export class DiscoverComponent {
 
   readonly suggestionGroups: SuggestionGroup[] = [
     {
-      label: 'Bois composites & offensifs',
+      label: 'Composites & carbone',
       targetType: 'BLADE',
       queries: [
         'Bois carbone interne 86g contrôle topspin',
@@ -400,23 +419,39 @@ export class DiscoverComponent {
       ],
     },
     {
-      label: 'Bois tout bois, toucher & défense',
+      label: 'Tout bois & toucher',
       targetType: 'BLADE',
       queries: [
         'Bois tout bois 5 plis Limba toucher',
         'Bois tout bois 7 plis OFF- bloc puissant',
+        'Bois Hinoki rapide toucher doux',
+      ],
+    },
+    {
+      label: 'Polyvalent, léger & défense',
+      targetType: 'BLADE',
+      queries: [
+        'Bois polyvalent ALL+ contrôle régulier',
         'Bois léger balsa 75g contrôle ALL',
         'Bois défensif DEF contrôle toucher',
       ],
     },
     {
-      label: 'Revêtements Backside',
+      label: 'Backside offensif',
       targetType: 'RUBBER',
       queries: [
         'Backside offensif rotation rapide topspin',
+        'Backside OFF+ vitesse puissance mi-distance',
+        'Backside dur précis bloc contre-top',
+      ],
+    },
+    {
+      label: 'Backside polyvalent & collant',
+      targetType: 'RUBBER',
+      queries: [
         'Backside collant dur chinois topspin',
         'Backside tendre contrôle ALL+ toucher',
-        'Backside OFF+ vitesse puissance mi-distance',
+        'Backside contrôle régulier jeu complet ALL',
       ],
     },
     {
@@ -432,7 +467,7 @@ export class DiscoverComponent {
   ];
 
   readonly queryText = signal('');
-  readonly targetType = signal<EquipmentTargetType | ''>('');
+  readonly targetType = signal<EquipmentTargetType>('BLADE');
   readonly hasSearched = signal(false);
   readonly showSuggestionsAfterSearch = signal(false);
   readonly loading = signal(false);
@@ -443,9 +478,14 @@ export class DiscoverComponent {
   readonly currentIndex = signal(0);
   readonly feedback = signal<string | null>(null);
 
+  readonly searchPlaceholder = computed(() =>
+    this.targetType() === 'BLADE'
+      ? 'Ex : Bois carbone interne 86g contrôle topspin...'
+      : 'Ex : Backside offensif rotation ou picot long OX...'
+  );
+
   readonly visibleSuggestionGroups = computed(() => {
     const selected = this.targetType();
-    if (!selected) return this.suggestionGroups;
     return this.suggestionGroups.filter((g) => g.targetType === selected);
   });
 
@@ -458,28 +498,32 @@ export class DiscoverComponent {
   onQueryChange(value: string): void {
     this.queryText.set(value);
     if (this.hint()) this.hint.set(null);
-    if (!value.trim() && this.hasSearched() && this.targetType() === '') {
+    if (!value.trim() && this.hasSearched()) {
       this.clearSearch();
     }
   }
 
-  setTargetType(type: EquipmentTargetType | ''): void {
+  setTargetType(type: EquipmentTargetType): void {
+    if (this.targetType() === type) return;
     this.targetType.set(type);
-    if (this.hasSearched()) {
-      this.runSearch();
-    }
+    this.queryText.set('');
+    this.hasSearched.set(false);
+    this.showSuggestionsAfterSearch.set(false);
+    this.cards.set([]);
+    this.currentIndex.set(0);
+    this.error.set(null);
+    this.hint.set(null);
+    this.authPrompt.set(false);
   }
 
-  applyExample(example: string, suggestedType?: EquipmentTargetType): void {
+  applyExample(example: string): void {
     this.queryText.set(example);
-    this.targetType.set(suggestedType ?? '');
     this.showSuggestionsAfterSearch.set(false);
     this.runSearch();
   }
 
   clearSearch(): void {
     this.queryText.set('');
-    this.targetType.set('');
     this.hasSearched.set(false);
     this.showSuggestionsAfterSearch.set(false);
     this.cards.set([]);
@@ -491,8 +535,12 @@ export class DiscoverComponent {
 
   runSearch(): void {
     const trimmed = this.queryText().trim();
-    if (!trimmed && !this.targetType()) {
-      this.hint.set('Décrivez le matériel recherché ou touchez une suggestion ci-dessus.');
+    if (!trimmed) {
+      this.hint.set(
+        this.targetType() === 'BLADE'
+          ? 'Décrivez le bois recherché ou touchez une suggestion ci-dessus.'
+          : 'Décrivez le revêtement recherché ou touchez une suggestion ci-dessus.'
+      );
       this.hasSearched.set(false);
       this.cards.set([]);
       return;

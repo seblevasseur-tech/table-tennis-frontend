@@ -96,13 +96,14 @@ export class EquipmentApiService {
   }
 
   discoverCards(filters: {
-    query?: string;
-    targetType?: EquipmentTargetType | '';
+    query: string;
+    targetType: EquipmentTargetType;
     limit?: number;
   }): Observable<EquipmentCardMatch[]> {
-    let params = new HttpParams().set('limit', filters.limit ?? 20);
+    let params = new HttpParams()
+      .set('targetType', filters.targetType)
+      .set('limit', filters.limit ?? 20);
     if (filters.query?.trim()) params = params.set('query', filters.query.trim());
-    if (filters.targetType) params = params.set('targetType', filters.targetType);
     return this.http.get<EquipmentCardMatch[]>(`${this.baseUrl}/api/discover`, { params });
   }
 
