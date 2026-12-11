@@ -1,0 +1,605 @@
+<div class="admin-shell" [class.has-detail]="isEditorOpen()">
+  <!-- Colonne Liste Paginée -->
+  <section class="list-pane">
+    <header class="pane-header">
+      <div class="title-row">
+        <h1>{{ canEdit() ? 'Administration' : 'Catalogue' }}</h1>
+        @if (canEdit()) {
+          <button type="button" class="btn-add" (click)="createNew()">+ Nouveau</button>
+        } @else {
+          <span class="readonly-pill">Lecture seule</span>
+        }
+      </div>
+
+      <!-- Sélecteur Bois / Revêtements -->
+      <div class="segmented" role="tablist">
+        <button
+          type="button"
+          [class.active]="activeTab() === 'BLADE'"
+          (click)="requestTabSwitch('BLADE')">
+          Bois
+        </button>
+        <button
+          type="button"
+          [class.active]="activeTab() === 'RUBBER'"
+          (click)="requestTabSwitch('RUBBER')">
+          Revêtements
+        </button>
+      </div>
+
+      <!-- Recherche + bouton filtres sobres -->
+      <div class="search-bar">
+        <input
+          type="search"
+          [ngModel]="queryText()"
+          (ngModelChange)="queryText.set($event)"
+          (keyup.enter)="onSearchSubmit()"
+          placeholder="Rechercher par nom, marque, pli..." />
+        <button type="button" class="btn-icon" (click)="onSearchSubmit()" aria-label="Rechercher">🔍</button>
+        <button
+          type="button"
+          class="btn-filter"
+          [class.active]="showFilters() || activeFilterCount() > 0"
+          (click)="showFilters.set(!showFilters())">
+          Filtres
+          @if (activeFilterCount() > 0) {
+            <span class="filter-count">{{ activeFilterCount() }}</span>
+          }
+        </button>
+      </div>
+
+      <!-- Filtres sobres (volontairement concis pour mobile) -->
+      @if (showFilters()) {
+        <div class="filters-box">
+          <div class="filter-grid">
+            <label>
+              <span>Marque</span>
+              <select [ngModel]="selectedBrand()" (ngModelChange)="selectedBrand.set($event); onFilterChange()">
+                <option value="">Toutes</option>
+                @for (b of brands(); track b) {
+                  <option [value]="b">{{ b }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              <span>Catégorie</span>
+              <select [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event); onFilterChange()">
+                <option value="">Toutes</option>
+                @for (c of categoryOptions; track c.value) {
+                  <option [value]="c.value">{{ c.label }}</option>
+                }
+              </select>
+            </label>
+
+            @if (activeTab() === 'BLADE') {
+              <label>
+                <span>Construction</span>
+                <select [ngModel]="selectedConstruction()" (ngModelChange)="selectedConstruction.set($event); onFilterChange()">
+                  <option value="">Toutes</option>
+                  @for (co of constructionOptions; track co.value) {
+                    <option [value]="co.value">{{ co.label }}</option>
+                  }
+                </select>
+              </label>
+            } @else {
+              <label>
+                <span>Type</span>
+                <select [ngModel]="selectedRubberType()" (ngModelChange)="selectedRubberType.set($event); onFilterChange()">
+                  <option value="">Tous</option>
+                  @for (rt of rubberTypeOptions; track rt.value) {
+                    <option [value]="rt.value">{{ rt.label }}</option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+          @if (activeFilterCount() > 0 || queryText()) {
+            <button type="button" class="btn-reset" (click)="resetFilters()">Réinitialiser les filtres</button>
+          }
+        </div>
+      }
+
+      <!-- Barre Pagination + taille de page -->
+      <div class="toolbar-meta">
+        <span class="count-label">
+          {{ currentTotalElements() }} {{ activeTab() === 'BLADE' ? 'bois' : 'revêtements' }}
+        </span>
+        <label class="page-size-select">
+          <span>Par page</span>
+          <select [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+            @for (s of pageSizeOptions; track s) {
+              <option [ngValue]="s">{{ s }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <!-- Liste des éléments (cartes mobiles) -->
+    @if (listError()) {
+      <div class="alert-error">{{ listError() }}</div>
+    }
+
+    @if (loadingList()) {
+      <div class="loading-box">Chargement...</div>
+    } @else {
+      <div class="cards-list">
+        @if (activeTab() === 'BLADE') {
+          @for (item of bladePage()?.items ?? []; track item.id) {
+            <button
+              type="button"
+              class="equip-row"
+              [class.selected]="editingBlade()?.id === item.id"
+              (click)="selectBlade(item.id)">
+              <div class="thumb">
+                @if (item.imagePath) {
+                  <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                } @else {
+                  <span>🏓</span>
+                }
+              </div>
+              <div class="row-info">
+                <div class="row-brand">{{ item.brand }}</div>
+                <div class="row-name">{{ item.name }}</div>
+                <div class="row-badges">
+                  @if (item.playStyleCategory) {
+                    <span class="badge cat">{{ formatCategory(item.playStyleCategory) }}</span>
+                  }
+                  @if (item.weightGrams) {
+                    <span class="badge">{{ item.weightGrams }}g</span>
+                  }
+                  @if (item.construction) {
+                    <span class="badge">{{ formatConstruction(item.construction) }}</span>
+                  }
+                  @if (item.hasManufacturerReview) {
+                    <span class="badge rev">Constructeur</span>
+                  }
+                  @if (item.expertReviewCount > 0) {
+                    <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+                  }
+                </div>
+              </div>
+              <span class="chevron">›</span>
+            </button>
+          } @empty {
+            <div class="empty-box">Aucun bois trouvé avec ces critères.</div>
+          }
+        } @else {
+          @for (item of rubberPage()?.items ?? []; track item.id) {
+            <button
+              type="button"
+              class="equip-row"
+              [class.selected]="editingRubber()?.id === item.id"
+              (click)="selectRubber(item.id)">
+              <div class="thumb">
+                @if (item.imagePath) {
+                  <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                } @else {
+                  <span>🔴</span>
+                }
+              </div>
+              <div class="row-info">
+                <div class="row-brand">{{ item.brand }}</div>
+                <div class="row-name">{{ item.name }}</div>
+                <div class="row-badges">
+                  <span class="badge cat">{{ formatRubberType(item.type) }}</span>
+                  @if (item.playStyleCategory) {
+                    <span class="badge">{{ formatCategory(item.playStyleCategory) }}</span>
+                  }
+                  @if (item.hardness) {
+                    <span class="badge">{{ item.hardness }}</span>
+                  }
+                  @if (item.hasManufacturerReview) {
+                    <span class="badge rev">Constructeur</span>
+                  }
+                  @if (item.expertReviewCount > 0) {
+                    <span class="badge expert">+{{ item.expertReviewCount }} avis</span>
+                  }
+                </div>
+              </div>
+              <span class="chevron">›</span>
+            </button>
+          } @empty {
+            <div class="empty-box">Aucun revêtement trouvé avec ces critères.</div>
+          }
+        }
+      </div>
+
+      <!-- Pagination basse -->
+      @if (currentTotalPages() > 1) {
+        <nav class="pagination">
+          <button type="button" [disabled]="page() === 0" (click)="goToPage(page() - 1)">‹ Précédent</button>
+          <span>Page {{ page() + 1 }} / {{ currentTotalPages() }}</span>
+          <button type="button" [disabled]="page() + 1 >= currentTotalPages()" (click)="goToPage(page() + 1)">Suivant ›</button>
+        </nav>
+      }
+    }
+  </section>
+
+  <!-- Panneau Détail & Édition complète -->
+  @if (isEditorOpen() || loadingDetail()) {
+    <section class="detail-pane">
+      <div class="detail-sticky-bar">
+        <button type="button" class="btn-close" (click)="requestCloseEditor()">✕ Fermer</button>
+        @if (canEdit()) {
+          <div class="dirty-indicator">
+            @if (isDirty()) {
+              <span class="dot"></span> Non enregistré
+            }
+          </div>
+          <button
+            type="button"
+            class="btn-save"
+            [disabled]="!isDirty() || saving()"
+            (click)="saveCurrent()">
+            {{ saving() ? 'Enregistrement...' : 'Enregistrer' }}
+          </button>
+        } @else {
+          <span class="readonly-pill">Lecture seule (droit REVIEWER requis)</span>
+        }
+      </div>
+
+      @if (loadingDetail()) {
+        <div class="loading-box">Chargement de la fiche...</div>
+      } @else {
+        <fieldset class="detail-scroll" [disabled]="!canEdit()">
+          @if (editorError()) {
+            <div class="alert-error">{{ editorError() }}</div>
+          }
+
+          <!-- Formulaire BOIS -->
+          @if (editingBlade(); as b) {
+            <div class="preview-header">
+              @if (b.imagePath) {
+                <img [src]="resolveImage(b.imagePath)" [alt]="b.name" />
+              } @else {
+                <div class="preview-empty">🏓</div>
+              }
+              <div class="preview-titles">
+                <span class="brand-accent">{{ b.brand || 'Marque' }}</span>
+                <h2>{{ b.name || 'Nouveau bois' }}</h2>
+              </div>
+            </div>
+
+            <section class="form-card">
+              <h3>Identité & média</h3>
+              <div class="field-grid">
+                <label>
+                  <span>Marque *</span>
+                  <input type="text" [(ngModel)]="b.brand" (ngModelChange)="touchBlade()" placeholder="ex. Butterfly" />
+                </label>
+                <label>
+                  <span>Nom *</span>
+                  <input type="text" [(ngModel)]="b.name" (ngModelChange)="touchBlade()" placeholder="ex. Viscaria" />
+                </label>
+                <label>
+                  <span>Slug</span>
+                  <input type="text" [(ngModel)]="b.slug" (ngModelChange)="touchBlade()" placeholder="auto si vide" />
+                </label>
+                <label>
+                  <span>Catégorie vitesse</span>
+                  <select [(ngModel)]="b.playStyleCategory" (ngModelChange)="touchBlade()">
+                    <option [ngValue]="null">—</option>
+                    @for (c of categoryOptions; track c.value) {
+                      <option [ngValue]="c.value">{{ c.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="full">
+                  <span>Chemin / URL image</span>
+                  <input type="text" [(ngModel)]="b.imagePath" (ngModelChange)="touchBlade()" placeholder="/api/images/blades/..." />
+                </label>
+              </div>
+            </section>
+
+            <section class="form-card">
+              <h3>Caractéristiques techniques</h3>
+              <div class="field-grid">
+                <label>
+                  <span>Poids (g)</span>
+                  <input type="number" [(ngModel)]="b.weightGrams" (ngModelChange)="touchBlade()" placeholder="86" />
+                </label>
+                <label>
+                  <span>Épaisseur (mm)</span>
+                  <input type="number" step="0.1" [(ngModel)]="b.thicknessMm" (ngModelChange)="touchBlade()" placeholder="5.8" />
+                </label>
+                <label>
+                  <span>Construction</span>
+                  <select [(ngModel)]="b.composition.construction" (ngModelChange)="touchBlade()">
+                    <option [ngValue]="null">—</option>
+                    @for (co of constructionOptions; track co.value) {
+                      <option [ngValue]="co.value">{{ co.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Prise (grip)</span>
+                  <input type="text" [(ngModel)]="b.gripCategory" (ngModelChange)="touchBlade()" placeholder="Shakehand" />
+                </label>
+                <label>
+                  <span>Vitesse</span>
+                  <input type="number" step="0.5" [(ngModel)]="b.ratings.speed" (ngModelChange)="touchBlade()" />
+                </label>
+                <label>
+                  <span>Contrôle</span>
+                  <input type="number" step="0.5" [(ngModel)]="b.ratings.control" (ngModelChange)="touchBlade()" />
+                </label>
+                <label class="full">
+                  <span>Résumé des plis</span>
+                  <input type="text" [(ngModel)]="b.composition.pliesSummary" (ngModelChange)="touchBlade()" placeholder="ex. 7 plies (Koto - ALC - Limba...)" />
+                </label>
+              </div>
+
+              <!-- Plis détaillés -->
+              <div class="sub-block">
+                <span class="sub-label">Plis ordonnés ({{ b.composition.plies.length }})</span>
+                <div class="chips-edit">
+                  @for (ply of b.composition.plies; track $index) {
+                    <span class="chip">
+                      {{ $index + 1 }}. {{ ply }}
+                      @if (canEdit()) {
+                        <button type="button" (click)="removePly($index)">×</button>
+                      }
+                    </span>
+                  }
+                </div>
+                @if (canEdit()) {
+                  <div class="inline-add">
+                    <input type="text" [(ngModel)]="newPlyValue" placeholder="Ajouter un pli (ex. Koto, ALC...)" (keyup.enter)="addPly()" />
+                    <button type="button" (click)="addPly()">+ Pli</button>
+                  </div>
+                }
+              </div>
+
+              <!-- Manches -->
+              <div class="sub-block">
+                <span class="sub-label">Manches disponibles</span>
+                <div class="chips-edit">
+                  @for (h of b.availableHandles; track $index) {
+                    <span class="chip">
+                      {{ h }}
+                      @if (canEdit()) {
+                        <button type="button" (click)="removeHandle($index)">×</button>
+                      }
+                    </span>
+                  }
+                </div>
+                @if (canEdit()) {
+                  <div class="inline-add">
+                    <input type="text" [(ngModel)]="newHandleOrThickness" placeholder="ex. Flared, Straight, Anatomic" (keyup.enter)="addHandleOrThickness()" />
+                    <button type="button" (click)="addHandleOrThickness()">+ Manche</button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- Formulaire REVÊTEMENT -->
+          @if (editingRubber(); as r) {
+            <div class="preview-header">
+              @if (r.imagePath) {
+                <img [src]="resolveImage(r.imagePath)" [alt]="r.name" />
+              } @else {
+                <div class="preview-empty">🔴</div>
+              }
+              <div class="preview-titles">
+                <span class="brand-accent">{{ r.brand || 'Marque' }}</span>
+                <h2>{{ r.name || 'Nouveau revêtement' }}</h2>
+              </div>
+            </div>
+
+            <section class="form-card">
+              <h3>Identité & média</h3>
+              <div class="field-grid">
+                <label>
+                  <span>Marque *</span>
+                  <input type="text" [(ngModel)]="r.brand" (ngModelChange)="touchRubber()" placeholder="ex. Butterfly" />
+                </label>
+                <label>
+                  <span>Nom *</span>
+                  <input type="text" [(ngModel)]="r.name" (ngModelChange)="touchRubber()" placeholder="ex. Tenergy 05" />
+                </label>
+                <label>
+                  <span>Type de revêtement *</span>
+                  <select [(ngModel)]="r.type" (ngModelChange)="touchRubber()">
+                    @for (rt of rubberTypeOptions; track rt.value) {
+                      <option [ngValue]="rt.value">{{ rt.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Catégorie vitesse</span>
+                  <select [(ngModel)]="r.playStyleCategory" (ngModelChange)="touchRubber()">
+                    <option [ngValue]="null">—</option>
+                    @for (c of categoryOptions; track c.value) {
+                      <option [ngValue]="c.value">{{ c.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Slug</span>
+                  <input type="text" [(ngModel)]="r.slug" (ngModelChange)="touchRubber()" placeholder="auto si vide" />
+                </label>
+                <label>
+                  <span>Dureté</span>
+                  <input type="text" [(ngModel)]="r.hardness" (ngModelChange)="touchRubber()" placeholder="ex. 47.5° / Medium" />
+                </label>
+                <label class="full">
+                  <span>Chemin / URL image</span>
+                  <input type="text" [(ngModel)]="r.imagePath" (ngModelChange)="touchRubber()" placeholder="/api/images/rubbers/..." />
+                </label>
+              </div>
+            </section>
+
+            <section class="form-card">
+              <h3>Caractéristiques techniques</h3>
+              <div class="field-grid">
+                <label>
+                  <span>Vitesse</span>
+                  <input type="number" step="0.5" [(ngModel)]="r.ratings.speed" (ngModelChange)="touchRubber()" />
+                </label>
+                <label>
+                  <span>Adhérence (Spin)</span>
+                  <input type="number" step="0.5" [(ngModel)]="r.ratings.spin" (ngModelChange)="touchRubber()" />
+                </label>
+                <label>
+                  <span>Contrôle</span>
+                  <input type="number" step="0.5" [(ngModel)]="r.ratings.control" (ngModelChange)="touchRubber()" />
+                </label>
+                <label class="checkbox-field">
+                  <input type="checkbox" [(ngModel)]="r.tacky" (ngModelChange)="touchRubber()" />
+                  <span>Surface collante (tacky)</span>
+                </label>
+              </div>
+
+              <div class="sub-block">
+                <span class="sub-label">Épaisseurs disponibles</span>
+                <div class="chips-edit">
+                  @for (t of r.availableThicknesses; track $index) {
+                    <span class="chip">
+                      {{ t }}
+                      @if (canEdit()) {
+                        <button type="button" (click)="removeThickness($index)">×</button>
+                      }
+                    </span>
+                  }
+                </div>
+                @if (canEdit()) {
+                  <div class="inline-add">
+                    <input type="text" [(ngModel)]="newHandleOrThickness" placeholder="ex. 1.8, 2.0, Max, OX" (keyup.enter)="addHandleOrThickness()" />
+                    <button type="button" (click)="addHandleOrThickness()">+ Épaisseur</button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- MÉTADONNÉES (toutes affichées, éditables, ajoutables et supprimables) -->
+          <section class="form-card">
+            <h3>Métadonnées ({{ metadataRows().length }})</h3>
+            <div class="meta-editor-list">
+              @for (row of metadataRows(); track $index) {
+                <div class="meta-editor-row">
+                  <input
+                    type="text"
+                    class="meta-key"
+                    [(ngModel)]="row.key"
+                    (ngModelChange)="touchMetadata()"
+                    placeholder="Clé" />
+                  <input
+                    type="text"
+                    class="meta-val"
+                    [(ngModel)]="row.value"
+                    (ngModelChange)="touchMetadata()"
+                    placeholder="Valeur" />
+                  @if (canEdit()) {
+                    <button type="button" class="btn-del-small" (click)="removeMetadataRow($index)" aria-label="Supprimer métadonnée">
+                      🗑
+                    </button>
+                  }
+                </div>
+              } @empty {
+                <p class="hint">Aucune métadonnée enregistrée.</p>
+              }
+            </div>
+
+            @if (canEdit()) {
+              <div class="meta-add-box">
+                <input type="text" [(ngModel)]="newMetaKey" placeholder="Nouvelle clé (ex. origin)" />
+                <input type="text" [(ngModel)]="newMetaValue" placeholder="Valeur (ex. Japan)" (keyup.enter)="addMetadataRow()" />
+                <button type="button" class="btn-secondary" (click)="addMetadataRow()">+ Ajouter</button>
+              </div>
+            }
+          </section>
+
+          <!-- AVIS CONSTRUCTEUR -->
+          @if (manufacturerReview(); as manuf) {
+            <section class="form-card">
+              <h3>Avis constructeur</h3>
+              @if (canEdit()) {
+                <div class="prompt-chips">
+                  @for (chip of reviewPromptChips; track chip) {
+                    <button type="button" class="prompt-chip" (click)="appendPromptToManufacturer(chip)">
+                      + {{ chip.replace('- ', '').replace(' : ', '') }}
+                    </button>
+                  }
+                </div>
+              }
+              <textarea
+                rows="5"
+                [(ngModel)]="manuf.content"
+                (ngModelChange)="touchManufacturerReview()"
+                placeholder="- Saisir l'avis constructeur en bullet points..."></textarea>
+            </section>
+          }
+
+          <!-- AUTRES AVIS (EXPERTS / REVIEWERS) -->
+          <section class="form-card">
+            <div class="card-head-row">
+              <h3>Autres avis experts ({{ expertReviews().length }})</h3>
+              @if (canEdit()) {
+                <button type="button" class="btn-secondary" (click)="addExpertReview()">+ Ajouter un avis</button>
+              }
+            </div>
+
+            @for (rev of expertReviews(); track $index) {
+              <div class="expert-review-editor">
+                <div class="expert-editor-top">
+                  <select [(ngModel)]="rev.authorType" (ngModelChange)="touchExpertReviews()">
+                    @for (opt of expertAuthorOptions; track opt.value) {
+                      <option [ngValue]="opt.value">{{ opt.label }}</option>
+                    }
+                  </select>
+                  @if (canEdit()) {
+                    <button type="button" class="btn-del-text" (click)="removeExpertReview($index)">Supprimer</button>
+                  }
+                </div>
+
+                <div class="field-grid">
+                  <label>
+                    <span>Nom de l'auteur</span>
+                    <input type="text" [(ngModel)]="rev.authorDisplayName" (ngModelChange)="touchExpertReviews()" placeholder="ex. Coach Thomas" />
+                  </label>
+                  <label>
+                    <span>Titre / Crédentials</span>
+                    <input type="text" [(ngModel)]="rev.authorCredentials" (ngModelChange)="touchExpertReviews()" placeholder="ex. Entraîneur DEJEPS" />
+                  </label>
+                </div>
+
+                @if (canEdit()) {
+                  <div class="prompt-chips">
+                    @for (chip of reviewPromptChips; track chip) {
+                      <button type="button" class="prompt-chip" (click)="appendPromptToExpert($index, chip)">
+                        + {{ chip.replace('- ', '').replace(' : ', '') }}
+                      </button>
+                    }
+                  </div>
+                }
+
+                <textarea
+                  rows="4"
+                  [(ngModel)]="rev.content"
+                  (ngModelChange)="touchExpertReviews()"
+                  placeholder="- Toucher / sensations...&#10;- Points forts...&#10;- Limites..."></textarea>
+              </div>
+            } @empty {
+              <p class="hint">Aucun avis d'expert ajouté pour le moment.</p>
+            }
+          </section>
+        </fieldset>
+      }
+    </section>
+  }
+</div>
+
+@if (toastMessage()) {
+  <div class="toast">{{ toastMessage() }}</div>
+}
+
+<app-confirm-dialog
+  [open]="confirmOpen()"
+  [saving]="saving()"
+  (saveAndClose)="onConfirmSaveAndClose()"
+  (discardAndClose)="onConfirmDiscardAndClose()"
+  (cancel)="onConfirmCancel()" />

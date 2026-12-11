@@ -1,1 +1,22 @@
-<router-outlet></router-outlet>
+<main class="app-main">
+  <router-outlet />
+</main>
+
+<nav class="bottom-nav" aria-label="Navigation principale">
+  <a routerLink="/discover" routerLinkActive="active">
+    <span class="icon">🔥</span>
+    <span>Découvrir</span>
+  </a>
+  <a routerLink="/admin" routerLinkActive="active">
+    <span class="icon">📋</span>
+    <span>{{ auth.isReviewer() ? 'Admin' : 'Catalogue' }}</span>
+  </a>
+  <a routerLink="/favorites" routerLinkActive="active">
+    <span class="icon">♥</span>
+    <span>Matchs ({{ favorites.entries().length }})</span>
+  </a>
+  <a routerLink="/account" routerLinkActive="active">
+    <span class="icon">👤</span>
+    <span>{{ auth.user()?.username ?? 'Compte' }}</span>
+  </a>
+</nav>
