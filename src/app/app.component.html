@@ -11,10 +11,12 @@
     <span class="icon">📋</span>
     <span>{{ auth.isReviewer() ? 'Admin' : 'Catalogue' }}</span>
   </a>
-  <a routerLink="/favorites" routerLinkActive="active">
-    <span class="icon">♥</span>
-    <span>Matchs ({{ favorites.entries().length }})</span>
-  </a>
+  @if (auth.isLoggedIn()) {
+    <a routerLink="/favorites" routerLinkActive="active">
+      <span class="icon">♥</span>
+      <span>Matchs ({{ favorites.entries().length }})</span>
+    </a>
+  }
   <a routerLink="/account" routerLinkActive="active">
     <span class="icon">👤</span>
     <span>{{ auth.user()?.username ?? 'Compte' }}</span>

@@ -11,13 +11,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--surface);
   border-top: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  align-items: stretch;
   z-index: 150;
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
 }
 
 .bottom-nav a {
+  flex: 1;
   text-decoration: none;
   color: var(--text-muted);
   display: flex;

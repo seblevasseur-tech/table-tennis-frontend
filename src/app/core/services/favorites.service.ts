@@ -10,7 +10,7 @@ export class FavoritesService {
   private readonly api = inject(EquipmentApiService);
   private readonly auth = inject(AuthService);
 
-  private readonly entriesSignal = signal<SavedMatchEntry[]>(this.loadFromStorage());
+  private readonly entriesSignal = signal<SavedMatchEntry[]>([]);
   readonly entries = this.entriesSignal.asReadonly();
 
   constructor() {
@@ -18,7 +18,7 @@ export class FavoritesService {
       if (this.auth.isLoggedIn()) {
         this.refreshFromServer();
       } else {
-        this.entriesSignal.set(this.loadFromStorage());
+        this.entriesSignal.set([]);
       }
     });
   }

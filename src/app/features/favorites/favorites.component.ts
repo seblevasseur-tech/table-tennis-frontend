@@ -1,60 +1,80 @@
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SavedMatchEntry, formatCategory } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { FavoritesService } from '../../core/services/favorites.service';
 
 @Component({
   selector: 'app-favorites',
   standalone: true,
+  imports: [RouterLink],
   template: `
     <div class="fav-page">
-      <header class="fav-header">
-        <h1>Mes Matchs ({{ favorites.entries().length }})</h1>
-        <p>Historique local de vos matchs avec la requête de recherche associée.</p>
-      </header>
+      @if (!auth.isLoggedIn()) {
+        <header class="fav-header">
+          <h1>Mes Matchs</h1>
+          <p>Enregistrez vos coups de cœur matériels avec la recherche associée.</p>
+        </header>
 
-      @if (favorites.entries().length === 0) {
-        <div class="empty-box">
-          Aucun match enregistré pour le moment. Swipez sur « Découvrir » pour sauvegarder vos favoris !
+        <div class="auth-gate">
+          <div class="gate-icon">🔒</div>
+          <h2>Connexion requise</h2>
+          <p>
+            Connectez-vous ou créez un compte gratuit pour sauvegarder vos matchs
+            et les retrouver à tout moment.
+          </p>
+          <a routerLink="/account" class="btn-login">Se connecter / Créer un compte</a>
         </div>
       } @else {
-        <div class="fav-list">
-          @for (entry of favorites.entries(); track entry.id) {
-            <article class="fav-card">
-              <div class="fav-top">
-                <span class="match-tag">{{ entry.card.matchInfo.matchPercentage }}% match</span>
-                @if (entry.searchQuery) {
-                  <span class="query-tag">« {{ entry.searchQuery }} »</span>
-                } @else {
-                  <span class="query-tag">Découverte libre</span>
-                }
-                <button type="button" class="btn-del" (click)="favorites.removeMatch(entry.id)" aria-label="Supprimer">
-                  🗑
-                </button>
-              </div>
-              <div class="fav-body">
-                <div class="thumb">
-                  @if (getImage(entry)) {
-                    <img [src]="getImage(entry)" [alt]="getName(entry)" />
+        <header class="fav-header">
+          <h1>Mes Matchs ({{ favorites.entries().length }})</h1>
+          <p>Historique de vos matchs enregistrés avec la requête de recherche associée.</p>
+        </header>
+
+        @if (favorites.entries().length === 0) {
+          <div class="empty-box">
+            Aucun match enregistré pour le moment. Lancez une recherche dans « Découvrir » pour sauvegarder vos favoris !
+          </div>
+        } @else {
+          <div class="fav-list">
+            @for (entry of favorites.entries(); track entry.id) {
+              <article class="fav-card">
+                <div class="fav-top">
+                  <span class="match-tag">{{ entry.card.matchInfo.matchPercentage }}% match</span>
+                  @if (entry.searchQuery) {
+                    <span class="query-tag">« {{ entry.searchQuery }} »</span>
                   } @else {
-                    <span>🏓</span>
+                    <span class="query-tag">Recherche filtrée</span>
                   }
+                  <button type="button" class="btn-del" (click)="favorites.removeMatch(entry.id)" aria-label="Supprimer">
+                    🗑
+                  </button>
                 </div>
-                <div class="info">
-                  <div class="brand">{{ getBrand(entry) }}</div>
-                  <div class="name">{{ getName(entry) }}</div>
-                  <div class="meta">
-                    <span>{{ entry.card.targetType === 'BLADE' ? 'Bois' : 'Revêtement' }}</span>
-                    @if (getCategory(entry)) {
-                      <span>· {{ getCategory(entry) }}</span>
+                <div class="fav-body">
+                  <div class="thumb">
+                    @if (getImage(entry)) {
+                      <img [src]="getImage(entry)" [alt]="getName(entry)" />
+                    } @else {
+                      <span>🏓</span>
                     }
-                    <span>· {{ entry.card.reviews.length }} avis</span>
+                  </div>
+                  <div class="info">
+                    <div class="brand">{{ getBrand(entry) }}</div>
+                    <div class="name">{{ getName(entry) }}</div>
+                    <div class="meta">
+                      <span>{{ entry.card.targetType === 'BLADE' ? 'Bois' : 'Revêtement' }}</span>
+                      @if (getCategory(entry)) {
+                        <span>· {{ getCategory(entry) }}</span>
+                      }
+                      <span>· {{ entry.card.reviews.length }} avis</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          }
-        </div>
+              </article>
+            }
+          </div>
+        }
       }
     </div>
   `,
@@ -73,6 +93,48 @@ import { FavoritesService } from '../../core/services/favorites.service';
       margin: 4px 0 14px;
       font-size: 13px;
       color: var(--text-muted);
+    }
+    .auth-gate {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 18px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .gate-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+    .auth-gate h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .auth-gate p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 340px;
+      line-height: 1.45;
+    }
+    .btn-login {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 0 20px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
     }
     .empty-box {
       background: var(--surface);
@@ -174,6 +236,7 @@ import { FavoritesService } from '../../core/services/favorites.service';
   `],
 })
 export class FavoritesComponent {
+  readonly auth = inject(AuthService);
   readonly favorites = inject(FavoritesService);
   private readonly api = inject(EquipmentApiService);
 
