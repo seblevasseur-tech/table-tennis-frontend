@@ -189,7 +189,7 @@
 .cards-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .equip-row {
@@ -197,11 +197,11 @@
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
+  gap: 10px;
+  padding: 7px 9px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -211,17 +211,17 @@
 }
 
 .thumb {
-  width: 58px;
-  height: 58px;
+  width: 46px;
+  height: 46px;
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
   border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 4px;
+  padding: 3px;
 }
 
 .thumb img {
@@ -462,11 +462,11 @@
 .form-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
+  border-radius: 12px;
+  padding: 11px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .form-card h3 {
@@ -691,6 +691,59 @@ textarea {
   padding: 6px 10px;
   font-weight: 700;
   font-size: 12px;
+}
+
+.readonly-review-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+.readonly-review-box.expert {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.readonly-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  margin-bottom: 5px;
+}
+
+.readonly-author-badge {
+  background: var(--primary);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.readonly-creds {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.readonly-style {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e40af;
+  margin-bottom: 5px;
+}
+
+.readonly-bullets {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
 }
 
 .loading-box, .empty-box, .hint {

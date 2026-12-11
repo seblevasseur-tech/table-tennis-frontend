@@ -1,6 +1,7 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import {
   EquipmentCardMatch,
+  ReviewDto,
   formatAuthorType,
   formatCategory,
   formatConstruction,
@@ -8,31 +9,48 @@ import {
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
 
+const REDUNDANT_META_KEYS = new Set([
+  'sourceUrl',
+  'speed',
+  'control',
+  'spin',
+  'weight',
+  'plies',
+  'class',
+  'thickness',
+  'hardness',
+]);
+
 @Component({
   selector: 'app-tinder-card',
   standalone: true,
   template: `
     @if (card(); as c) {
       <article class="tinder-card">
-        <div class="media-header">
-          <div class="match-pill">{{ c.matchInfo.matchPercentage }}% match</div>
-          <span class="type-pill">{{ c.targetType === 'BLADE' ? 'Bois' : 'Revêtement' }}</span>
-          @if (imageUrl()) {
-            <img [src]="imageUrl()" [alt]="equipmentName()" loading="lazy" />
-          } @else {
-            <div class="img-placeholder">🏓</div>
-          }
-        </div>
-
-        <div class="card-body">
-          <div class="title-block">
-            <div class="brand-name">{{ equipmentBrand() }}</div>
-            <h2 class="equip-name">{{ equipmentName() }}</h2>
-            @if (categoryLabel()) {
-              <span class="cat-badge">{{ categoryLabel() }}</span>
+        <!-- En-tête compact horizontal : vignette + titre + badges -->
+        <div class="compact-header">
+          <div class="media-thumb">
+            @if (imageUrl()) {
+              <img [src]="imageUrl()" [alt]="equipmentName()" loading="lazy" />
+            } @else {
+              <span class="img-placeholder">{{ c.targetType === 'BLADE' ? '🏓' : '🔴' }}</span>
             }
           </div>
 
+          <div class="header-info">
+            <div class="pills-row">
+              <span class="match-pill">{{ c.matchInfo.matchPercentage }}% match</span>
+              <span class="type-pill">{{ c.targetType === 'BLADE' ? 'Bois' : 'Revêtement' }}</span>
+              @if (categoryLabel()) {
+                <span class="cat-badge">{{ categoryLabel() }}</span>
+              }
+            </div>
+            <div class="brand-name">{{ equipmentBrand() }}</div>
+            <h2 class="equip-name">{{ equipmentName() }}</h2>
+          </div>
+        </div>
+
+        <div class="card-body">
           @if (c.matchInfo.matchedHighlights.length > 0) {
             <div class="highlights">
               @for (h of c.matchInfo.matchedHighlights; track h) {
@@ -41,10 +59,9 @@ import { EquipmentApiService } from '../../core/services/api.service';
             </div>
           }
 
-          <!-- Bloc caractéristiques complètes -->
+          <!-- Caractéristiques condensées en grille 3 colonnes -->
           @if (c.blade; as b) {
             <section class="section">
-              <h4>Caractéristiques du bois</h4>
               <div class="spec-grid">
                 @if (b.weightGrams) {
                   <div class="spec-cell"><span>Poids</span><strong>{{ b.weightGrams }} g</strong></div>
@@ -56,7 +73,7 @@ import { EquipmentApiService } from '../../core/services/api.service';
                   <div class="spec-cell"><span>Plis</span><strong>{{ b.composition.plyCount }} plis</strong></div>
                 }
                 @if (b.composition.construction) {
-                  <div class="spec-cell"><span>Construction</span><strong>{{ formatConstruction(b.composition.construction) }}</strong></div>
+                  <div class="spec-cell"><span>Structure</span><strong>{{ formatConstruction(b.composition.construction) }}</strong></div>
                 }
                 @if (b.ratings.speed) {
                   <div class="spec-cell"><span>Vitesse</span><strong>{{ b.ratings.speed }}</strong></div>
@@ -67,18 +84,16 @@ import { EquipmentApiService } from '../../core/services/api.service';
               </div>
 
               @if (b.composition.plies.length > 0) {
-                <div class="composition-box">
-                  <span class="comp-label">Composition pli par pli</span>
-                  <div class="plies-row">
-                    @for (ply of b.composition.plies; track $index) {
-                      <span class="ply-chip">{{ ply }}</span>
-                    }
-                  </div>
+                <div class="composition-line">
+                  <span class="comp-label">Plis :</span>
+                  @for (ply of b.composition.plies; track $index) {
+                    <span class="ply-chip">{{ ply }}</span>
+                  }
                 </div>
               } @else if (b.composition.pliesSummary) {
-                <div class="composition-box">
-                  <span class="comp-label">Structure</span>
-                  <p class="comp-text">{{ b.composition.pliesSummary }}</p>
+                <div class="composition-line">
+                  <span class="comp-label">Composition :</span>
+                  <span class="comp-text">{{ b.composition.pliesSummary }}</span>
                 </div>
               }
 
@@ -92,7 +107,6 @@ import { EquipmentApiService } from '../../core/services/api.service';
 
           @if (c.rubber; as r) {
             <section class="section">
-              <h4>Caractéristiques du revêtement</h4>
               <div class="spec-grid">
                 <div class="spec-cell"><span>Type</span><strong>{{ formatRubberType(r.type) }}</strong></div>
                 @if (r.hardness) {
@@ -102,7 +116,7 @@ import { EquipmentApiService } from '../../core/services/api.service';
                   <div class="spec-cell"><span>Vitesse</span><strong>{{ r.ratings.speed }}</strong></div>
                 }
                 @if (r.ratings.spin) {
-                  <div class="spec-cell"><span>Adhérence</span><strong>{{ r.ratings.spin }}</strong></div>
+                  <div class="spec-cell"><span>Spin</span><strong>{{ r.ratings.spin }}</strong></div>
                 }
                 @if (r.ratings.control) {
                   <div class="spec-cell"><span>Contrôle</span><strong>{{ r.ratings.control }}</strong></div>
@@ -117,28 +131,16 @@ import { EquipmentApiService } from '../../core/services/api.service';
             </section>
           }
 
-          @if (metadataEntries().length > 0) {
-            <section class="section">
-              <h4>Métadonnées</h4>
-              <dl class="meta-list">
-                @for (entry of metadataEntries(); track entry[0]) {
-                  <div class="meta-row">
-                    <dt>{{ entry[0] }}</dt>
-                    <dd>{{ entry[1] }}</dd>
-                  </div>
-                }
-              </dl>
-            </section>
-          }
-
-          <!-- Bloc avis constructeur & experts -->
-          <section class="section">
-            <h4>Avis ({{ c.reviews.length }})</h4>
-            @if (c.reviews.length === 0) {
+          <!-- Bloc Avis mis en avant directement après les caractéristiques -->
+          <section class="section reviews-section">
+            <div class="section-head">
+              <h4>💬 Avis ({{ reviews().length }})</h4>
+            </div>
+            @if (reviews().length === 0) {
               <p class="empty-reviews">Aucun avis renseigné pour le moment.</p>
             } @else {
               <div class="reviews-list">
-                @for (rev of c.reviews; track rev.id ?? $index) {
+                @for (rev of reviews(); track rev.id ?? $index) {
                   <div class="review-box" [class.expert]="rev.authorType !== 'MANUFACTURER'">
                     <div class="review-head">
                       <span class="author-badge" [class.manuf]="rev.authorType === 'MANUFACTURER'">
@@ -149,6 +151,9 @@ import { EquipmentApiService } from '../../core/services/api.service';
                         <span class="creds">· {{ rev.authorCredentials }}</span>
                       }
                     </div>
+                    @if (rev.recommendedPlayStyle) {
+                      <div class="recommended-style">🎯 {{ rev.recommendedPlayStyle }}</div>
+                    }
                     <ul class="bullet-list">
                       @for (line of splitBullets(rev.content); track $index) {
                         <li>{{ line }}</li>
@@ -159,6 +164,29 @@ import { EquipmentApiService } from '../../core/services/api.service';
               </div>
             }
           </section>
+
+          <!-- Métadonnées complémentaires repliables pour économiser l'espace -->
+          @if (metadataEntries().length > 0) {
+            <section class="section meta-section">
+              <button
+                type="button"
+                class="meta-toggle"
+                (click)="showExtraMeta.set(!showExtraMeta())"
+                [attr.aria-expanded]="showExtraMeta()">
+                <span>{{ showExtraMeta() ? '▾ Masquer' : '▸ Plus de' }} détails techniques ({{ metadataEntries().length }})</span>
+              </button>
+              @if (showExtraMeta()) {
+                <dl class="meta-list">
+                  @for (entry of metadataEntries(); track entry[0]) {
+                    <div class="meta-row">
+                      <dt>{{ entry[0] }}</dt>
+                      <dd>{{ entry[1] }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+            </section>
+          }
         </div>
       </article>
     }
@@ -166,187 +194,282 @@ import { EquipmentApiService } from '../../core/services/api.service';
   styles: [`
     .tinder-card {
       background: var(--surface);
-      border-radius: 20px;
+      border-radius: 16px;
       overflow: hidden;
       box-shadow: var(--shadow-md);
       border: 1px solid var(--border);
     }
-    .media-header {
-      position: relative;
+    .compact-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
       background: #ffffff;
-      height: 240px;
+      border-bottom: 1px solid var(--border);
+    }
+    .media-thumb {
+      width: 82px;
+      height: 82px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      border-bottom: 1px solid var(--border);
+      padding: 4px;
     }
-    .media-header img {
+    .media-thumb img {
       max-height: 100%;
       max-width: 100%;
       object-fit: contain;
     }
-    .img-placeholder { font-size: 48px; }
+    .img-placeholder {
+      font-size: 32px;
+      line-height: 1;
+    }
+    .header-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
     .match-pill {
-      position: absolute;
-      top: 12px;
-      left: 12px;
       background: var(--success);
       color: #fff;
       font-weight: 800;
-      font-size: 13px;
-      padding: 5px 11px;
+      font-size: 11px;
+      padding: 2px 8px;
       border-radius: 999px;
-      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35);
     }
     .type-pill {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.85);
       color: #fff;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      padding: 4px 10px;
+      padding: 2px 7px;
       border-radius: 999px;
     }
-    .card-body {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .title-block {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .cat-badge {
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
     }
     .brand-name {
       color: var(--brand-accent);
       font-weight: 800;
-      font-size: 13px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
+      margin-top: 2px;
     }
     .equip-name {
       margin: 0;
-      font-size: 19px;
-      line-height: 1.25;
+      font-size: 16px;
+      line-height: 1.2;
       color: var(--text);
     }
-    .cat-badge {
-      align-self: flex-start;
-      margin-top: 4px;
-      background: #eff6ff;
-      color: var(--primary);
-      font-weight: 700;
-      font-size: 12px;
-      padding: 3px 9px;
-      border-radius: 8px;
+    .card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
     }
     .highlights {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 4px;
     }
     .highlight-chip {
       background: var(--success-soft);
       color: var(--success);
       border: 1px solid #bbf7d0;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      padding: 4px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
     }
     .section {
       border-top: 1px solid var(--border);
-      padding-top: 12px;
+      padding-top: 8px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
     }
     .section h4 {
-      margin: 0 0 10px;
-      font-size: 13px;
+      margin: 0;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--text-muted);
+      color: var(--text);
+      font-weight: 800;
     }
     .spec-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
     }
     .spec-cell {
       background: var(--surface-muted);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
+      border-radius: 8px;
+      padding: 5px 7px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1px;
     }
     .spec-cell span {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
+      line-height: 1.1;
     }
     .spec-cell strong {
-      font-size: 14px;
+      font-size: 12.5px;
       color: var(--text);
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .composition-box {
-      margin-top: 10px;
+    .composition-line {
+      margin-top: 6px;
       background: var(--brand-accent-soft);
       border: 1px solid #fed7aa;
-      border-radius: 10px;
-      padding: 10px;
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
     }
     .comp-label {
-      display: block;
       font-size: 11px;
       font-weight: 700;
       color: var(--brand-accent);
-      margin-bottom: 6px;
-    }
-    .plies-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
     }
     .ply-chip {
       background: #fff;
       border: 1px solid #fdba74;
       color: #9a3412;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 6px;
+      padding: 1px 6px;
+      border-radius: 5px;
     }
     .comp-text {
-      margin: 0;
-      font-size: 13px;
+      font-size: 12px;
       color: #9a3412;
       font-weight: 600;
     }
     .inline-meta {
-      margin-top: 8px;
-      font-size: 13px;
+      margin-top: 5px;
+      font-size: 12px;
       color: var(--text);
+      line-height: 1.3;
     }
     .inline-meta span {
       color: var(--text-muted);
       font-weight: 600;
     }
-    .meta-list {
-      margin: 0;
+    .reviews-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
+    }
+    .review-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .review-box.expert {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+    .review-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .author-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .author-badge.manuf {
+      background: #475569;
+    }
+    .creds {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .recommended-style {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #1e40af;
+      margin-bottom: 5px;
+    }
+    .bullet-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .bullet-list li {
+      word-break: break-word;
+    }
+    .empty-reviews {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .meta-section {
+      padding-top: 6px;
+    }
+    .meta-toggle {
+      background: none;
+      border: none;
+      padding: 2px 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .meta-list {
+      margin: 6px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     .meta-row {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 13px;
+      gap: 10px;
+      font-size: 12px;
       border-bottom: 1px dashed var(--border);
-      padding-bottom: 4px;
+      padding-bottom: 3px;
     }
     .meta-row dt {
       color: var(--text-muted);
@@ -357,64 +480,13 @@ import { EquipmentApiService } from '../../core/services/api.service';
       text-align: right;
       word-break: break-word;
     }
-    .reviews-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .review-box {
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-    }
-    .review-box.expert {
-      background: #eff6ff;
-      border-color: #bfdbfe;
-    }
-    .review-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      margin-bottom: 6px;
-    }
-    .author-badge {
-      background: var(--primary);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 6px;
-    }
-    .author-badge.manuf {
-      background: #475569;
-    }
-    .creds {
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-    .bullet-list {
-      margin: 0;
-      padding-left: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 13px;
-      line-height: 1.45;
-    }
-    .empty-reviews {
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
   `],
 })
 export class TinderCardComponent {
   private readonly api = inject(EquipmentApiService);
 
   readonly card = input.required<EquipmentCardMatch>();
+  readonly showExtraMeta = signal(false);
 
   readonly formatConstruction = formatConstruction;
   readonly formatRubberType = formatRubberType;
@@ -428,10 +500,25 @@ export class TinderCardComponent {
   readonly imageUrl = computed(() =>
     this.api.resolveImageUrl(this.card().blade?.imagePath ?? this.card().rubber?.imagePath)
   );
+  readonly reviews = computed<ReviewDto[]>(() => {
+    const c = this.card();
+    if (c.reviews && c.reviews.length > 0) return c.reviews;
+    return c.blade?.reviews ?? c.rubber?.reviews ?? [];
+  });
   readonly metadataEntries = computed(() => {
     const meta = this.card().blade?.metadata ?? this.card().rubber?.metadata ?? {};
-    return Object.entries(meta).filter(([k]) => k !== 'sourceUrl');
+    return Object.entries(meta).filter(([k]) => !REDUNDANT_META_KEYS.has(k));
   });
+
+  constructor() {
+    effect(
+      () => {
+        this.card();
+        this.showExtraMeta.set(false);
+      },
+      { allowSignalWrites: true }
+    );
+  }
 
   splitBullets(content: string): string[] {
     return (content || '')

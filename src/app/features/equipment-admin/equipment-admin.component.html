@@ -516,7 +516,7 @@
           <!-- AVIS CONSTRUCTEUR -->
           @if (manufacturerReview(); as manuf) {
             <section class="form-card">
-              <h3>Avis constructeur</h3>
+              <h3>💬 Avis constructeur</h3>
               @if (canEdit()) {
                 <div class="prompt-chips">
                   @for (chip of reviewPromptChips; track chip) {
@@ -525,49 +525,59 @@
                     </button>
                   }
                 </div>
+                <textarea
+                  rows="5"
+                  [(ngModel)]="manuf.content"
+                  (ngModelChange)="touchManufacturerReview()"
+                  placeholder="- Saisir l'avis constructeur en bullet points..."></textarea>
+              } @else {
+                @if (splitBullets(manuf.content).length > 0) {
+                  <div class="readonly-review-box">
+                    <ul class="readonly-bullets">
+                      @for (line of splitBullets(manuf.content); track $index) {
+                        <li>{{ line }}</li>
+                      }
+                    </ul>
+                  </div>
+                } @else {
+                  <p class="hint">Aucun avis constructeur renseigné.</p>
+                }
               }
-              <textarea
-                rows="5"
-                [(ngModel)]="manuf.content"
-                (ngModelChange)="touchManufacturerReview()"
-                placeholder="- Saisir l'avis constructeur en bullet points..."></textarea>
             </section>
           }
 
           <!-- AUTRES AVIS (EXPERTS / REVIEWERS) -->
           <section class="form-card">
             <div class="card-head-row">
-              <h3>Autres avis experts ({{ expertReviews().length }})</h3>
+              <h3>💬 Avis experts ({{ expertReviews().length }})</h3>
               @if (canEdit()) {
                 <button type="button" class="btn-secondary" (click)="addExpertReview()">+ Ajouter un avis</button>
               }
             </div>
 
             @for (rev of expertReviews(); track $index) {
-              <div class="expert-review-editor">
-                <div class="expert-editor-top">
-                  <select [(ngModel)]="rev.authorType" (ngModelChange)="touchExpertReviews()">
-                    @for (opt of expertAuthorOptions; track opt.value) {
-                      <option [ngValue]="opt.value">{{ opt.label }}</option>
-                    }
-                  </select>
-                  @if (canEdit()) {
+              @if (canEdit()) {
+                <div class="expert-review-editor">
+                  <div class="expert-editor-top">
+                    <select [(ngModel)]="rev.authorType" (ngModelChange)="touchExpertReviews()">
+                      @for (opt of expertAuthorOptions; track opt.value) {
+                        <option [ngValue]="opt.value">{{ opt.label }}</option>
+                      }
+                    </select>
                     <button type="button" class="btn-del-text" (click)="removeExpertReview($index)">Supprimer</button>
-                  }
-                </div>
+                  </div>
 
-                <div class="field-grid">
-                  <label>
-                    <span>Nom de l'auteur</span>
-                    <input type="text" [(ngModel)]="rev.authorDisplayName" (ngModelChange)="touchExpertReviews()" placeholder="ex. Coach Thomas" />
-                  </label>
-                  <label>
-                    <span>Titre / Crédentials</span>
-                    <input type="text" [(ngModel)]="rev.authorCredentials" (ngModelChange)="touchExpertReviews()" placeholder="ex. Entraîneur DEJEPS" />
-                  </label>
-                </div>
+                  <div class="field-grid">
+                    <label>
+                      <span>Nom de l'auteur</span>
+                      <input type="text" [(ngModel)]="rev.authorDisplayName" (ngModelChange)="touchExpertReviews()" placeholder="ex. Coach Thomas" />
+                    </label>
+                    <label>
+                      <span>Titre / Crédentials</span>
+                      <input type="text" [(ngModel)]="rev.authorCredentials" (ngModelChange)="touchExpertReviews()" placeholder="ex. Entraîneur DEJEPS" />
+                    </label>
+                  </div>
 
-                @if (canEdit()) {
                   <div class="prompt-chips">
                     @for (chip of reviewPromptChips; track chip) {
                       <button type="button" class="prompt-chip" (click)="appendPromptToExpert($index, chip)">
@@ -575,14 +585,32 @@
                       </button>
                     }
                   </div>
-                }
 
-                <textarea
-                  rows="4"
-                  [(ngModel)]="rev.content"
-                  (ngModelChange)="touchExpertReviews()"
-                  placeholder="- Toucher / sensations...&#10;- Points forts...&#10;- Limites..."></textarea>
-              </div>
+                  <textarea
+                    rows="4"
+                    [(ngModel)]="rev.content"
+                    (ngModelChange)="touchExpertReviews()"
+                    placeholder="- Toucher / sensations...&#10;- Points forts...&#10;- Limites..."></textarea>
+                </div>
+              } @else {
+                <div class="readonly-review-box expert">
+                  <div class="readonly-review-head">
+                    <span class="readonly-author-badge">{{ formatAuthorType(rev.authorType) }}</span>
+                    <strong>{{ rev.authorDisplayName }}</strong>
+                    @if (rev.authorCredentials) {
+                      <span class="readonly-creds">· {{ rev.authorCredentials }}</span>
+                    }
+                  </div>
+                  @if (rev.recommendedPlayStyle) {
+                    <div class="readonly-style">🎯 {{ rev.recommendedPlayStyle }}</div>
+                  }
+                  <ul class="readonly-bullets">
+                    @for (line of splitBullets(rev.content); track $index) {
+                      <li>{{ line }}</li>
+                    }
+                  </ul>
+                </div>
+              }
             } @empty {
               <p class="hint">Aucun avis d'expert ajouté pour le moment.</p>
             }

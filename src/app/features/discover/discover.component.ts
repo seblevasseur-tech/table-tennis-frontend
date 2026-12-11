@@ -19,35 +19,57 @@ interface SuggestionGroup {
   imports: [FormsModule, RouterLink, TinderCardComponent],
   template: `
     <div class="discover-page">
-      <header class="search-hero">
+      <header class="search-hero" [class.compact]="hasSearched()">
         <div class="hero-top">
-          <div>
+          <div class="hero-title-group">
             <h1>PingMatch</h1>
-            <p class="subtitle">Choisissez Bois ou Revêtements, puis décrivez votre besoin</p>
+            @if (!hasSearched()) {
+              <p class="subtitle">Choisissez Bois ou Revêtements, puis décrivez votre besoin</p>
+            }
           </div>
           @if (hasSearched()) {
-            <button type="button" class="btn-reset" (click)="clearSearch()">✕ Effacer</button>
+            <div class="type-pills inline" role="tablist" aria-label="Type de matériel recherché">
+              <button
+                type="button"
+                role="tab"
+                [attr.aria-selected]="targetType() === 'BLADE'"
+                [class.active]="targetType() === 'BLADE'"
+                (click)="setTargetType('BLADE')">
+                🏓 Bois
+              </button>
+              <button
+                type="button"
+                role="tab"
+                [attr.aria-selected]="targetType() === 'RUBBER'"
+                [class.active]="targetType() === 'RUBBER'"
+                (click)="setTargetType('RUBBER')">
+                🔴 Revêt.
+              </button>
+            </div>
+            <button type="button" class="btn-reset" (click)="clearSearch()" aria-label="Effacer la recherche">✕</button>
           }
         </div>
 
-        <div class="type-pills" role="tablist" aria-label="Type de matériel recherché">
-          <button
-            type="button"
-            role="tab"
-            [attr.aria-selected]="targetType() === 'BLADE'"
-            [class.active]="targetType() === 'BLADE'"
-            (click)="setTargetType('BLADE')">
-            🏓 Bois
-          </button>
-          <button
-            type="button"
-            role="tab"
-            [attr.aria-selected]="targetType() === 'RUBBER'"
-            [class.active]="targetType() === 'RUBBER'"
-            (click)="setTargetType('RUBBER')">
-            🔴 Revêtements
-          </button>
-        </div>
+        @if (!hasSearched()) {
+          <div class="type-pills" role="tablist" aria-label="Type de matériel recherché">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="targetType() === 'BLADE'"
+              [class.active]="targetType() === 'BLADE'"
+              (click)="setTargetType('BLADE')">
+              🏓 Bois
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="targetType() === 'RUBBER'"
+              [class.active]="targetType() === 'RUBBER'"
+              (click)="setTargetType('RUBBER')">
+              🔴 Revêtements
+            </button>
+          </div>
+        }
 
         <form class="google-bar" (ngSubmit)="runSearch()">
           <input
@@ -60,12 +82,17 @@ interface SuggestionGroup {
         </form>
 
         @if (hasSearched()) {
-          <button
-            type="button"
-            class="suggestions-toggle"
-            (click)="showSuggestionsAfterSearch.set(!showSuggestionsAfterSearch())">
-            💡 {{ showSuggestionsAfterSearch() ? 'Masquer les suggestions' : 'Voir d’autres suggestions ' + (targetType() === 'BLADE' ? 'de bois' : 'de revêtements') }}
-          </button>
+          <div class="compact-footer">
+            <button
+              type="button"
+              class="suggestions-toggle"
+              (click)="showSuggestionsAfterSearch.set(!showSuggestionsAfterSearch())">
+              💡 {{ showSuggestionsAfterSearch() ? 'Masquer suggestions' : 'Autres suggestions' }}
+            </button>
+            @if (!loading() && currentCard()) {
+              <span class="deck-counter">Fiche {{ currentIndex() + 1 }} / {{ cards().length }}</span>
+            }
+          </div>
         }
 
         @if (!hasSearched() || showSuggestionsAfterSearch()) {
@@ -109,11 +136,6 @@ interface SuggestionGroup {
           <div class="state-box">Analyse des {{ targetType() === 'BLADE' ? 'bois' : 'revêtements' }} en cours...</div>
         } @else {
           @if (currentCard(); as card) {
-            <div class="deck-meta">
-              <span>Fiche {{ currentIndex() + 1 }} / {{ cards().length }}</span>
-              <button type="button" class="link-btn" (click)="restartDeck()">Tout revoir</button>
-            </div>
-
             <app-tinder-card [card]="card" />
 
             <div class="swipe-bar">
@@ -146,41 +168,53 @@ interface SuggestionGroup {
     .discover-page {
       max-width: 540px;
       margin: 0 auto;
-      padding: 12px 12px calc(var(--nav-height) + 28px);
+      padding: 8px 10px calc(var(--nav-height) + 74px);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
     }
     .search-hero {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 11px;
       box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+    }
+    .search-hero.compact {
+      padding: 9px 10px;
+      gap: 6px;
     }
     .hero-top {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
+    }
+    .hero-title-group {
+      min-width: 0;
     }
     .search-hero h1 {
       margin: 0;
-      font-size: 22px;
+      font-size: 19px;
       font-weight: 900;
       letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .search-hero.compact h1 {
+      font-size: 16px;
     }
     .subtitle {
       margin: 2px 0 0;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text-muted);
     }
     .btn-reset {
-      min-height: 32px;
-      padding: 0 10px;
+      min-width: 30px;
+      min-height: 30px;
+      padding: 0 8px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-muted);
@@ -192,20 +226,32 @@ interface SuggestionGroup {
     .type-pills {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      gap: 4px;
       background: var(--surface-muted);
-      padding: 4px;
-      border-radius: 12px;
+      padding: 3px;
+      border-radius: 10px;
       border: 1px solid var(--border);
     }
-    .type-pills button {
-      min-height: 40px;
+    .type-pills.inline {
+      flex: 1;
+      max-width: 210px;
+      padding: 2px;
       border-radius: 9px;
+    }
+    .type-pills button {
+      min-height: 34px;
+      border-radius: 8px;
       border: none;
       background: transparent;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--text-muted);
+      padding: 0 8px;
+    }
+    .type-pills.inline button {
+      min-height: 28px;
+      font-size: 12px;
+      padding: 0 6px;
     }
     .type-pills button.active {
       background: var(--surface);
@@ -219,50 +265,62 @@ interface SuggestionGroup {
     .google-bar input {
       flex: 1;
       min-width: 0;
-      min-height: 46px;
-      padding: 8px 14px;
+      min-height: 38px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-muted);
+      font-size: 14px;
     }
     .google-bar button {
-      min-height: 46px;
-      padding: 0 16px;
+      min-height: 38px;
+      padding: 0 14px;
       border-radius: 999px;
       border: none;
       background: var(--primary);
       color: #fff;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
+    }
+    .compact-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .deck-counter {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
     }
     .suggestions-toggle {
       align-self: flex-start;
       background: none;
       border: none;
-      padding: 2px 0;
+      padding: 0;
       color: var(--primary);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
     }
     .suggestions-panel {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 7px;
       padding-top: 6px;
       border-top: 1px solid var(--border);
     }
     .suggestions-intro {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       color: var(--text-muted);
     }
     .suggestion-group {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
     .group-title {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -271,17 +329,17 @@ interface SuggestionGroup {
     .examples {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
     .example-chip {
       border: 1px solid var(--border);
       background: var(--surface-muted);
       color: var(--text);
-      font-size: 12px;
-      padding: 6px 11px;
+      font-size: 11.5px;
+      padding: 4px 9px;
       border-radius: 999px;
       text-align: left;
-      line-height: 1.3;
+      line-height: 1.25;
     }
     .example-chip:active {
       background: #eff6ff;
@@ -320,34 +378,19 @@ interface SuggestionGroup {
       font-size: 12px;
       font-weight: 700;
     }
-    .deck-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      padding: 0 4px;
-    }
-    .link-btn {
-      background: none;
-      border: none;
-      color: var(--primary);
-      font-weight: 700;
-      font-size: 13px;
-    }
     .swipe-bar {
       position: sticky;
-      bottom: calc(var(--nav-height) + 10px);
+      bottom: calc(var(--nav-height) + 8px);
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding-top: 4px;
+      gap: 8px;
+      padding-top: 2px;
+      z-index: 50;
     }
     .swipe-btn {
-      min-height: 52px;
-      border-radius: 14px;
-      font-size: 16px;
+      min-height: 44px;
+      border-radius: 12px;
+      font-size: 15px;
       font-weight: 800;
       border: 1px solid transparent;
       box-shadow: var(--shadow-md);

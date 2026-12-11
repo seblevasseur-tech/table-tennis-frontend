@@ -677,6 +677,13 @@ export class EquipmentAdminComponent implements OnInit {
     });
   }
 
+  splitBullets(content: string): string[] {
+    return (content || '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^[-•*]\s*/, '').trim())
+      .filter((l) => l.length > 0);
+  }
+
   private showToast(msg: string): void {
     this.toastMessage.set(msg);
     setTimeout(() => {
