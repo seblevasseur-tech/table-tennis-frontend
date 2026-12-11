@@ -1,5 +1,91 @@
 export type EquipmentTargetType = 'BLADE' | 'RUBBER';
 
+export type CatalogTab = 'BLADE' | 'RUBBER' | 'PLAYER';
+
+export type ProPlayingStyle = 'ATTACK' | 'DEFENSE' | 'ALLROUND';
+
+export type ProGrip = 'SHAKEHAND' | 'PENHOLD';
+
+export type DominantHand = 'RIGHT' | 'LEFT';
+
+export interface ProPlayerSummary {
+  id: string;
+  slug: string;
+  name: string;
+  country: string | null;
+  playingStyle: ProPlayingStyle | null;
+  grip: ProGrip | null;
+  worldRanking: number | null;
+  bestWorldRanking: number | null;
+  imagePath: string | null;
+  bladeName: string | null;
+  forehandRubberName: string | null;
+  backhandRubberName: string | null;
+  verificationConfidence: string | null;
+  sourceCount: number;
+}
+
+export interface ProEquipmentSlot {
+  name: string;
+  linked: boolean;
+  targetType: EquipmentTargetType;
+  catalogId: string | null;
+  catalogSlug: string | null;
+  catalogBrand: string | null;
+  catalogName: string | null;
+  catalogImagePath: string | null;
+}
+
+export interface ProPlayerDetail {
+  id: string;
+  slug: string;
+  name: string;
+  gender: string | null;
+  country: string | null;
+  birthYear: number | null;
+  dominantHand: DominantHand | null;
+  grip: ProGrip | null;
+  playingStyle: ProPlayingStyle | null;
+  playStyleTags: string[];
+  worldRanking: number | null;
+  bestWorldRanking: number | null;
+  imagePath: string | null;
+  blade: ProEquipmentSlot | null;
+  forehandRubber: ProEquipmentSlot | null;
+  backhandRubber: ProEquipmentSlot | null;
+  verificationConfidence: string | null;
+  sourceCount: number;
+  sources: string[];
+  tacticalSummary: string | null;
+}
+
+export const PRO_PLAYING_STYLE_OPTIONS: { value: ProPlayingStyle; label: string }[] = [
+  { value: 'ATTACK', label: 'Attaquant' },
+  { value: 'DEFENSE', label: 'Défenseur' },
+  { value: 'ALLROUND', label: 'Allround' },
+];
+
+export const PRO_GRIP_OPTIONS: { value: ProGrip; label: string }[] = [
+  { value: 'SHAKEHAND', label: 'Shakehand' },
+  { value: 'PENHOLD', label: 'Porte-plume' },
+];
+
+export function formatProPlayingStyle(s: ProPlayingStyle | null | undefined): string {
+  if (!s) return '';
+  return PRO_PLAYING_STYLE_OPTIONS.find((o) => o.value === s)?.label ?? s;
+}
+
+export function formatProGrip(g: ProGrip | null | undefined): string {
+  if (!g) return '';
+  return PRO_GRIP_OPTIONS.find((o) => o.value === g)?.label ?? g;
+}
+
+export function formatDominantHand(h: DominantHand | null | undefined): string {
+  if (h === 'LEFT') return 'Gaucher';
+  if (h === 'RIGHT') return 'Droitier';
+  return '';
+}
+
 export type SimilarityModifier = 'SIMILAR' | 'MORE_CONTROL' | 'FASTER' | 'LIGHTER';
 
 export type EquipmentCategory =

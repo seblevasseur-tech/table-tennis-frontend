@@ -3,15 +3,17 @@
   <section class="list-pane">
     <header class="pane-header">
       <div class="title-row">
-        <h1>{{ canEdit() ? 'Administration' : 'Catalogue' }}</h1>
-        @if (canEdit()) {
+        <h1>{{ canEdit() && activeTab() !== 'PLAYER' ? 'Administration' : 'Catalogue' }}</h1>
+        @if (canEdit() && activeTab() !== 'PLAYER') {
           <button type="button" class="btn-add" (click)="createNew()">+ Nouveau</button>
+        } @else if (activeTab() === 'PLAYER') {
+          <span class="readonly-pill">Base Pros</span>
         } @else {
           <span class="readonly-pill">Lecture seule</span>
         }
       </div>
 
-      <!-- Sélecteur Bois / Revêtements -->
+      <!-- Sélecteur Bois / Revêtements / Joueurs -->
       <div class="segmented" role="tablist">
         <button
           type="button"
@@ -25,6 +27,12 @@
           (click)="requestTabSwitch('RUBBER')">
           Revêtements
         </button>
+        <button
+          type="button"
+          [class.active]="activeTab() === 'PLAYER'"
+          (click)="requestTabSwitch('PLAYER')">
+          Joueurs
+        </button>
       </div>
 
       <!-- Recherche + bouton filtres sobres -->
@@ -34,7 +42,7 @@
           [ngModel]="queryText()"
           (ngModelChange)="queryText.set($event)"
           (keyup.enter)="onSearchSubmit()"
-          placeholder="Rechercher par nom, marque, pli..." />
+          [placeholder]="activeTab() === 'PLAYER' ? 'Joueur, pays, bois ou revêtement...' : 'Rechercher par nom, marque, pli...'" />
         <button type="button" class="btn-icon" (click)="onSearchSubmit()" aria-label="Rechercher">🔍</button>
         <button
           type="button"
@@ -51,49 +59,83 @@
       <!-- Filtres sobres (volontairement concis pour mobile) -->
       @if (showFilters()) {
         <div class="filters-box">
-          <div class="filter-grid">
-            <label>
-              <span>Marque</span>
-              <select [ngModel]="selectedBrand()" (ngModelChange)="selectedBrand.set($event); onFilterChange()">
-                <option value="">Toutes</option>
-                @for (b of brands(); track b) {
-                  <option [value]="b">{{ b }}</option>
-                }
-              </select>
-            </label>
-
-            <label>
-              <span>Catégorie</span>
-              <select [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event); onFilterChange()">
-                <option value="">Toutes</option>
-                @for (c of categoryOptions; track c.value) {
-                  <option [value]="c.value">{{ c.label }}</option>
-                }
-              </select>
-            </label>
-
-            @if (activeTab() === 'BLADE') {
+          @if (activeTab() === 'PLAYER') {
+            <div class="filter-grid">
               <label>
-                <span>Construction</span>
-                <select [ngModel]="selectedConstruction()" (ngModelChange)="selectedConstruction.set($event); onFilterChange()">
-                  <option value="">Toutes</option>
-                  @for (co of constructionOptions; track co.value) {
-                    <option [value]="co.value">{{ co.label }}</option>
-                  }
-                </select>
-              </label>
-            } @else {
-              <label>
-                <span>Type</span>
-                <select [ngModel]="selectedRubberType()" (ngModelChange)="selectedRubberType.set($event); onFilterChange()">
+                <span>Style de jeu</span>
+                <select [ngModel]="selectedPlayerStyle()" (ngModelChange)="selectedPlayerStyle.set($event); onFilterChange()">
                   <option value="">Tous</option>
-                  @for (rt of rubberTypeOptions; track rt.value) {
-                    <option [value]="rt.value">{{ rt.label }}</option>
+                  @for (s of proStyleOptions; track s.value) {
+                    <option [value]="s.value">{{ s.label }}</option>
                   }
                 </select>
               </label>
-            }
-          </div>
+
+              <label>
+                <span>Prise</span>
+                <select [ngModel]="selectedPlayerGrip()" (ngModelChange)="selectedPlayerGrip.set($event); onFilterChange()">
+                  <option value="">Toutes</option>
+                  @for (g of proGripOptions; track g.value) {
+                    <option [value]="g.value">{{ g.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label>
+                <span>Pays</span>
+                <select [ngModel]="selectedCountry()" (ngModelChange)="selectedCountry.set($event); onFilterChange()">
+                  <option value="">Tous</option>
+                  @for (c of countries(); track c) {
+                    <option [value]="c">{{ c }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          } @else {
+            <div class="filter-grid">
+              <label>
+                <span>Marque</span>
+                <select [ngModel]="selectedBrand()" (ngModelChange)="selectedBrand.set($event); onFilterChange()">
+                  <option value="">Toutes</option>
+                  @for (b of brands(); track b) {
+                    <option [value]="b">{{ b }}</option>
+                  }
+                </select>
+              </label>
+
+              <label>
+                <span>Catégorie</span>
+                <select [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event); onFilterChange()">
+                  <option value="">Toutes</option>
+                  @for (c of categoryOptions; track c.value) {
+                    <option [value]="c.value">{{ c.label }}</option>
+                  }
+                </select>
+              </label>
+
+              @if (activeTab() === 'BLADE') {
+                <label>
+                  <span>Construction</span>
+                  <select [ngModel]="selectedConstruction()" (ngModelChange)="selectedConstruction.set($event); onFilterChange()">
+                    <option value="">Toutes</option>
+                    @for (co of constructionOptions; track co.value) {
+                      <option [value]="co.value">{{ co.label }}</option>
+                    }
+                  </select>
+                </label>
+              } @else {
+                <label>
+                  <span>Type</span>
+                  <select [ngModel]="selectedRubberType()" (ngModelChange)="selectedRubberType.set($event); onFilterChange()">
+                    <option value="">Tous</option>
+                    @for (rt of rubberTypeOptions; track rt.value) {
+                      <option [value]="rt.value">{{ rt.label }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
+          }
           @if (activeFilterCount() > 0 || queryText()) {
             <button type="button" class="btn-reset" (click)="resetFilters()">Réinitialiser les filtres</button>
           }
@@ -103,7 +145,7 @@
       <!-- Barre Pagination + taille de page -->
       <div class="toolbar-meta">
         <span class="count-label">
-          {{ currentTotalElements() }} {{ activeTab() === 'BLADE' ? 'bois' : 'revêtements' }}
+          {{ currentTotalElements() }} {{ activeTab() === 'BLADE' ? 'bois' : activeTab() === 'RUBBER' ? 'revêtements' : 'joueurs pros' }}
         </span>
         <label class="page-size-select">
           <span>Par page</span>
@@ -164,6 +206,15 @@
               </button>
               <button
                 type="button"
+                class="btn-match-icon"
+                [class.matched]="isMatched('BLADE', item.id)"
+                (click)="toggleMatchForBladeSummary(item)"
+                [title]="isMatched('BLADE', item.id) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'"
+                [attr.aria-label]="isMatched('BLADE', item.id) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'">
+                {{ isMatched('BLADE', item.id) ? '♥' : '♡' }}
+              </button>
+              <button
+                type="button"
                 class="btn-similar-icon"
                 (click)="findSimilar('BLADE', item.id, item.name)"
                 title="Modèles similaires"
@@ -174,7 +225,7 @@
           } @empty {
             <div class="empty-box">Aucun bois trouvé avec ces critères.</div>
           }
-        } @else {
+        } @else if (activeTab() === 'RUBBER') {
           @for (item of rubberPage()?.items ?? []; track item.id) {
             <div class="equip-row-wrap" [class.selected]="editingRubber()?.id === item.id">
               <button
@@ -211,6 +262,15 @@
               </button>
               <button
                 type="button"
+                class="btn-match-icon"
+                [class.matched]="isMatched('RUBBER', item.id)"
+                (click)="toggleMatchForRubberSummary(item)"
+                [title]="isMatched('RUBBER', item.id) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'"
+                [attr.aria-label]="isMatched('RUBBER', item.id) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'">
+                {{ isMatched('RUBBER', item.id) ? '♥' : '♡' }}
+              </button>
+              <button
+                type="button"
                 class="btn-similar-icon"
                 (click)="findSimilar('RUBBER', item.id, item.name)"
                 title="Modèles similaires"
@@ -220,6 +280,43 @@
             </div>
           } @empty {
             <div class="empty-box">Aucun revêtement trouvé avec ces critères.</div>
+          }
+        } @else {
+          @for (player of playerPage()?.items ?? []; track player.id) {
+            <div class="equip-row-wrap" [class.selected]="selectedPlayer()?.id === player.id">
+              <button
+                type="button"
+                class="equip-row player-row"
+                (click)="selectPlayer(player.slug)">
+                <div class="thumb player-avatar-thumb">
+                  @if (player.imagePath) {
+                    <img [src]="resolveImage(player.imagePath)" [alt]="player.name" loading="lazy" />
+                  } @else {
+                    <span>🏓</span>
+                  }
+                </div>
+                <div class="row-info">
+                  <div class="row-name">{{ player.name }}</div>
+                  <div class="row-badges">
+                    @if (player.worldRanking) {
+                      <span class="badge rank">#{{ player.worldRanking }}</span>
+                    }
+                    @if (player.country) {
+                      <span class="badge">{{ player.country }}</span>
+                    }
+                    @if (player.playingStyle) {
+                      <span class="badge cat">{{ formatProPlayingStyle(player.playingStyle) }}</span>
+                    }
+                    @if (player.grip) {
+                      <span class="badge">{{ formatProGrip(player.grip) }}</span>
+                    }
+                  </div>
+                </div>
+                <span class="chevron">›</span>
+              </button>
+            </div>
+          } @empty {
+            <div class="empty-box">Aucun joueur trouvé avec ces critères.</div>
           }
         }
       </div>
@@ -240,7 +337,9 @@
     <section class="detail-pane">
       <div class="detail-sticky-bar">
         <button type="button" class="btn-close" (click)="requestCloseEditor()">✕ Fermer</button>
-        @if (canEdit()) {
+        @if (selectedPlayer()) {
+          <span class="readonly-pill">Fiche Joueur Pro</span>
+        } @else if (canEdit()) {
           <div class="dirty-indicator">
             @if (isDirty()) {
               <span class="dot"></span> Non enregistré
@@ -261,8 +360,204 @@
       @if (loadingDetail()) {
         <div class="loading-box">Chargement de la fiche...</div>
       } @else {
+        @if (selectedPlayer(); as p) {
+        <div class="player-detail-scroll">
+          @if (editorError()) {
+            <div class="alert-error">{{ editorError() }}</div>
+          }
+
+          <div class="player-hero">
+            <div class="player-avatar-lg">
+              @if (p.imagePath) {
+                <img [src]="resolveImage(p.imagePath)" [alt]="p.name" />
+              } @else {
+                <span>🏓</span>
+              }
+            </div>
+            <div class="player-hero-info">
+              <h2>{{ p.name }}</h2>
+              <div class="player-meta-line">
+                @if (p.country) {
+                  <span>{{ p.country }}</span>
+                }
+                @if (p.grip) {
+                  <span>· {{ formatProGrip(p.grip) }}</span>
+                }
+                @if (p.dominantHand) {
+                  <span>· {{ formatDominantHand(p.dominantHand) }}</span>
+                }
+              </div>
+              @if (p.playingStyle) {
+                <span class="player-style-pill">{{ formatProPlayingStyle(p.playingStyle) }}</span>
+              }
+            </div>
+          </div>
+
+          <!-- Classements -->
+          <div class="rank-grid">
+            <div class="rank-card">
+              <span class="rank-label">Classement actuel</span>
+              <strong class="rank-value">{{ p.worldRanking ? '#' + p.worldRanking : '—' }}</strong>
+            </div>
+            <div class="rank-card best">
+              <span class="rank-label">Meilleur classement</span>
+              <strong class="rank-value">{{ p.bestWorldRanking ? '#' + p.bestWorldRanking : '—' }}</strong>
+            </div>
+          </div>
+
+          <!-- Tags de style de jeu -->
+          @if (p.playStyleTags.length > 0) {
+            <section class="form-card">
+              <h3>Style de jeu</h3>
+              <div class="style-tags-wrap">
+                @for (tag of p.playStyleTags; track tag) {
+                  <span class="style-tag">{{ tag }}</span>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- Raquette complète (Bois, Coup droit, Revers) -->
+          <section class="form-card">
+            <h3>Raquette du joueur</h3>
+            <div class="racket-slots">
+              <!-- Bois -->
+              <div class="racket-slot">
+                <span class="slot-role">🏓 Bois</span>
+                @if (p.blade; as slot) {
+                  @if (slot.linked && slot.catalogSlug) {
+                    <button
+                      type="button"
+                      class="slot-card clickable"
+                      (click)="openEquipmentFromPlayer(slot, p)">
+                      <div class="slot-thumb">
+                        @if (slot.catalogImagePath) {
+                          <img [src]="resolveImage(slot.catalogImagePath)" [alt]="slot.name" />
+                        } @else {
+                          <span>🏓</span>
+                        }
+                      </div>
+                      <div class="slot-info">
+                        @if (slot.catalogBrand) {
+                          <span class="slot-brand">{{ slot.catalogBrand }}</span>
+                        }
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-link-hint">Voir la fiche du bois</span>
+                      </div>
+                      <span class="slot-arrow">›</span>
+                    </button>
+                  } @else {
+                    <div class="slot-card">
+                      <div class="slot-info">
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-unlinked">Hors catalogue</span>
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <div class="slot-empty">Non renseigné</div>
+                }
+              </div>
+
+              <!-- Revêtement Coup Droit -->
+              <div class="racket-slot">
+                <span class="slot-role">🔴 Revêtement coup droit</span>
+                @if (p.forehandRubber; as slot) {
+                  @if (slot.linked && slot.catalogSlug) {
+                    <button
+                      type="button"
+                      class="slot-card clickable"
+                      (click)="openEquipmentFromPlayer(slot, p)">
+                      <div class="slot-thumb">
+                        @if (slot.catalogImagePath) {
+                          <img [src]="resolveImage(slot.catalogImagePath)" [alt]="slot.name" />
+                        } @else {
+                          <span>🔴</span>
+                        }
+                      </div>
+                      <div class="slot-info">
+                        @if (slot.catalogBrand) {
+                          <span class="slot-brand">{{ slot.catalogBrand }}</span>
+                        }
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-link-hint">Voir la fiche du revêtement</span>
+                      </div>
+                      <span class="slot-arrow">›</span>
+                    </button>
+                  } @else {
+                    <div class="slot-card">
+                      <div class="slot-info">
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-unlinked">Hors catalogue</span>
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <div class="slot-empty">Non renseigné</div>
+                }
+              </div>
+
+              <!-- Revêtement Revers -->
+              <div class="racket-slot">
+                <span class="slot-role">⚫ Revêtement revers</span>
+                @if (p.backhandRubber; as slot) {
+                  @if (slot.linked && slot.catalogSlug) {
+                    <button
+                      type="button"
+                      class="slot-card clickable"
+                      (click)="openEquipmentFromPlayer(slot, p)">
+                      <div class="slot-thumb">
+                        @if (slot.catalogImagePath) {
+                          <img [src]="resolveImage(slot.catalogImagePath)" [alt]="slot.name" />
+                        } @else {
+                          <span>⚫</span>
+                        }
+                      </div>
+                      <div class="slot-info">
+                        @if (slot.catalogBrand) {
+                          <span class="slot-brand">{{ slot.catalogBrand }}</span>
+                        }
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-link-hint">Voir la fiche du revêtement</span>
+                      </div>
+                      <span class="slot-arrow">›</span>
+                    </button>
+                  } @else {
+                    <div class="slot-card">
+                      <div class="slot-info">
+                        <strong class="slot-name">{{ slot.name }}</strong>
+                        <span class="slot-unlinked">Hors catalogue</span>
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <div class="slot-empty">Non renseigné</div>
+                }
+              </div>
+            </div>
+          </section>
+
+          @if (p.tacticalSummary) {
+            <section class="form-card">
+              <h3>Analyse tactique</h3>
+              <p class="tactical-text">{{ p.tacticalSummary }}</p>
+            </section>
+          }
+        </div>
+        } @else {
         @if (editingBlade()?.id || editingRubber()?.id) {
           <div class="detail-similar-bar">
+            <button
+              type="button"
+              class="sim-chip match"
+              [class.matched]="isCurrentMatched()"
+              (click)="toggleMatchForCurrent()">
+              @if (isCurrentMatched()) {
+                ♥ Dans mes Matchs
+              } @else {
+                {{ auth.isLoggedIn() ? '♥ Match' : '🔒 Match' }}
+              }
+            </button>
             <button type="button" class="sim-chip primary" (click)="openSimilarForCurrent('SIMILAR')">
               🔁 Modèles similaires
             </button>
@@ -654,6 +949,7 @@
             }
           </section>
         </fieldset>
+        }
       }
     </section>
   }

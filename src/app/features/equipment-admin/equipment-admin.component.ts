@@ -1,16 +1,24 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   BladeConstruction,
   BladeDetail,
   BladeSummary,
   CATEGORY_OPTIONS,
   CONSTRUCTION_OPTIONS,
+  CatalogTab,
   EXPERT_AUTHOR_TYPE_OPTIONS,
   EquipmentCategory,
   EquipmentTargetType,
+  PRO_GRIP_OPTIONS,
+  PRO_PLAYING_STYLE_OPTIONS,
   PageResult,
+  ProEquipmentSlot,
+  ProGrip,
+  ProPlayerDetail,
+  ProPlayerSummary,
+  ProPlayingStyle,
   RUBBER_TYPE_OPTIONS,
   ReviewAuthorType,
   ReviewDto,
@@ -21,10 +29,14 @@ import {
   formatAuthorType,
   formatCategory,
   formatConstruction,
+  formatDominantHand,
+  formatProGrip,
+  formatProPlayingStyle,
   formatRubberType,
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { FavoritesService } from '../../core/services/favorites.service';
 import { ShareService } from '../../core/services/share.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 
@@ -43,13 +55,17 @@ interface MetadataEntry {
 export class EquipmentAdminComponent implements OnInit {
   private readonly api = inject(EquipmentApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly shareService = inject(ShareService);
+  readonly favorites = inject(FavoritesService);
   readonly auth = inject(AuthService);
   readonly canEdit = this.auth.isReviewer;
 
   readonly categoryOptions = CATEGORY_OPTIONS;
   readonly constructionOptions = CONSTRUCTION_OPTIONS;
   readonly rubberTypeOptions = RUBBER_TYPE_OPTIONS;
+  readonly proStyleOptions = PRO_PLAYING_STYLE_OPTIONS;
+  readonly proGripOptions = PRO_GRIP_OPTIONS;
   readonly expertAuthorOptions = EXPERT_AUTHOR_TYPE_OPTIONS;
   readonly pageSizeOptions = [10, 20, 50, 100];
   readonly reviewPromptChips = [
@@ -63,15 +79,21 @@ export class EquipmentAdminComponent implements OnInit {
   readonly formatConstruction = formatConstruction;
   readonly formatRubberType = formatRubberType;
   readonly formatAuthorType = formatAuthorType;
+  readonly formatProPlayingStyle = formatProPlayingStyle;
+  readonly formatProGrip = formatProGrip;
+  readonly formatDominantHand = formatDominantHand;
 
   // Mode & filters
-  readonly activeTab = signal<EquipmentTargetType>('BLADE');
+  readonly activeTab = signal<CatalogTab>('BLADE');
   readonly showFilters = signal(false);
   readonly queryText = signal('');
   readonly selectedBrand = signal('');
   readonly selectedCategory = signal<EquipmentCategory | ''>('');
   readonly selectedConstruction = signal<BladeConstruction | ''>('');
   readonly selectedRubberType = signal<RubberType | ''>('');
+  readonly selectedPlayerStyle = signal<ProPlayingStyle | ''>('');
+  readonly selectedPlayerGrip = signal<ProGrip | ''>('');
+  readonly selectedCountry = signal('');
   readonly page = signal(0);
   readonly pageSize = signal(20);
 
@@ -79,10 +101,12 @@ export class EquipmentAdminComponent implements OnInit {
   readonly loadingList = signal(false);
   readonly listError = signal<string | null>(null);
   readonly brands = signal<string[]>([]);
+  readonly countries = signal<string[]>([]);
   readonly bladePage = signal<PageResult<BladeSummary> | null>(null);
   readonly rubberPage = signal<PageResult<RubberSummary> | null>(null);
+  readonly playerPage = signal<PageResult<ProPlayerSummary> | null>(null);
 
-  // Editor state
+  // Editor / Detail state
   readonly loadingDetail = signal(false);
   readonly saving = signal(false);
   readonly editorError = signal<string | null>(null);
@@ -90,6 +114,7 @@ export class EquipmentAdminComponent implements OnInit {
 
   readonly editingBlade = signal<BladeDetail | null>(null);
   readonly editingRubber = signal<RubberDetail | null>(null);
+  readonly selectedPlayer = signal<ProPlayerDetail | null>(null);
   readonly metadataRows = signal<MetadataEntry[]>([]);
   readonly manufacturerReview = signal<ReviewDto | null>(null);
   readonly expertReviews = signal<ReviewDto[]>([]);
@@ -105,22 +130,30 @@ export class EquipmentAdminComponent implements OnInit {
   readonly confirmOpen = signal(false);
   private pendingAction: (() => void) | null = null;
 
-  readonly isEditorOpen = computed(() => this.editingBlade() !== null || this.editingRubber() !== null);
-
-  readonly currentTotalElements = computed(() =>
-    this.activeTab() === 'BLADE'
-      ? this.bladePage()?.totalElements ?? 0
-      : this.rubberPage()?.totalElements ?? 0
+  readonly isEditorOpen = computed(
+    () => this.editingBlade() !== null || this.editingRubber() !== null || this.selectedPlayer() !== null
   );
 
-  readonly currentTotalPages = computed(() =>
-    this.activeTab() === 'BLADE'
-      ? this.bladePage()?.totalPages ?? 0
-      : this.rubberPage()?.totalPages ?? 0
-  );
+  readonly currentTotalElements = computed(() => {
+    if (this.activeTab() === 'BLADE') return this.bladePage()?.totalElements ?? 0;
+    if (this.activeTab() === 'RUBBER') return this.rubberPage()?.totalElements ?? 0;
+    return this.playerPage()?.totalElements ?? 0;
+  });
+
+  readonly currentTotalPages = computed(() => {
+    if (this.activeTab() === 'BLADE') return this.bladePage()?.totalPages ?? 0;
+    if (this.activeTab() === 'RUBBER') return this.rubberPage()?.totalPages ?? 0;
+    return this.playerPage()?.totalPages ?? 0;
+  });
 
   readonly activeFilterCount = computed(() => {
     let count = 0;
+    if (this.activeTab() === 'PLAYER') {
+      if (this.selectedPlayerStyle()) count++;
+      if (this.selectedPlayerGrip()) count++;
+      if (this.selectedCountry()) count++;
+      return count;
+    }
     if (this.selectedBrand()) count++;
     if (this.selectedCategory()) count++;
     if (this.activeTab() === 'BLADE' && this.selectedConstruction()) count++;
@@ -129,11 +162,28 @@ export class EquipmentAdminComponent implements OnInit {
   });
 
   readonly isDirty = computed(() => {
-    if (!this.canEdit() || !this.isEditorOpen()) return false;
+    if (!this.canEdit() || this.selectedPlayer() !== null || !this.isEditorOpen()) return false;
     return this.computeCurrentSnapshot() !== this.initialSnapshot();
   });
 
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const tabParam = qp.get('tab');
+    const playerSlug = qp.get('player');
+
+    if (tabParam === 'players' || playerSlug) {
+      this.activeTab.set('PLAYER');
+      this.loadCountries();
+      this.loadList();
+      if (playerSlug) {
+        this.selectPlayer(playerSlug, false);
+      }
+      return;
+    }
+    if (tabParam === 'rubbers') {
+      this.activeTab.set('RUBBER');
+    }
+
     this.loadBrands();
     this.loadList();
   }
@@ -144,17 +194,30 @@ export class EquipmentAdminComponent implements OnInit {
 
   // ---------- Tab, Filters & Pagination (guarded by isDirty) ----------
 
-  requestTabSwitch(tab: EquipmentTargetType): void {
+  requestTabSwitch(tab: CatalogTab): void {
     if (tab === this.activeTab()) return;
     this.runWithDirtyGuard(() => {
       this.clearEditorState();
       this.activeTab.set(tab);
+      this.queryText.set('');
       this.selectedBrand.set('');
       this.selectedCategory.set('');
       this.selectedConstruction.set('');
       this.selectedRubberType.set('');
+      this.selectedPlayerStyle.set('');
+      this.selectedPlayerGrip.set('');
+      this.selectedCountry.set('');
       this.page.set(0);
-      this.loadBrands();
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: tab === 'PLAYER' ? { tab: 'players' } : {},
+        replaceUrl: true,
+      });
+      if (tab === 'PLAYER') {
+        this.loadCountries();
+      } else {
+        this.loadBrands();
+      }
       this.loadList();
     });
   }
@@ -175,6 +238,9 @@ export class EquipmentAdminComponent implements OnInit {
     this.selectedCategory.set('');
     this.selectedConstruction.set('');
     this.selectedRubberType.set('');
+    this.selectedPlayerStyle.set('');
+    this.selectedPlayerGrip.set('');
+    this.selectedCountry.set('');
     this.page.set(0);
     this.loadList();
   }
@@ -201,10 +267,19 @@ export class EquipmentAdminComponent implements OnInit {
   // ---------- Load Data ----------
 
   private loadBrands(): void {
+    if (this.activeTab() === 'PLAYER') return;
     const req$ = this.activeTab() === 'BLADE' ? this.api.getBladeBrands() : this.api.getRubberBrands();
     req$.subscribe({
       next: (list) => this.brands.set(list),
       error: () => this.brands.set([]),
+    });
+  }
+
+  private loadCountries(): void {
+    if (this.countries().length > 0) return;
+    this.api.getProPlayerCountries().subscribe({
+      next: (list) => this.countries.set(list),
+      error: () => this.countries.set([]),
     });
   }
 
@@ -231,7 +306,7 @@ export class EquipmentAdminComponent implements OnInit {
             this.loadingList.set(false);
           },
         });
-    } else {
+    } else if (this.activeTab() === 'RUBBER') {
       this.api
         .searchRubbers({
           query: this.queryText(),
@@ -248,6 +323,26 @@ export class EquipmentAdminComponent implements OnInit {
           },
           error: () => {
             this.listError.set('Impossible de charger la liste des revêtements. Vérifiez que le backend est démarré.');
+            this.loadingList.set(false);
+          },
+        });
+    } else {
+      this.api
+        .searchProPlayers({
+          q: this.queryText(),
+          style: this.selectedPlayerStyle(),
+          grip: this.selectedPlayerGrip(),
+          country: this.selectedCountry(),
+          page: this.page(),
+          size: this.pageSize(),
+        })
+        .subscribe({
+          next: (res) => {
+            this.playerPage.set(res);
+            this.loadingList.set(false);
+          },
+          error: () => {
+            this.listError.set('Impossible de charger la liste des joueurs pros.');
             this.loadingList.set(false);
           },
         });
@@ -271,6 +366,44 @@ export class EquipmentAdminComponent implements OnInit {
           this.loadingDetail.set(false);
         },
       });
+    });
+  }
+
+  selectPlayer(slug: string, syncUrl = true): void {
+    if (this.selectedPlayer()?.slug === slug) return;
+    this.runWithDirtyGuard(() => {
+      this.editingBlade.set(null);
+      this.editingRubber.set(null);
+      this.loadingDetail.set(true);
+      this.editorError.set(null);
+      this.api.getProPlayerBySlug(slug).subscribe({
+        next: (detail) => {
+          this.selectedPlayer.set(detail);
+          this.loadingDetail.set(false);
+          if (syncUrl) {
+            this.router.navigate([], {
+              relativeTo: this.route,
+              queryParams: { tab: 'players', player: detail.slug },
+              replaceUrl: true,
+            });
+          }
+        },
+        error: () => {
+          this.editorError.set('Impossible de charger la fiche du joueur.');
+          this.loadingDetail.set(false);
+        },
+      });
+    });
+  }
+
+  openEquipmentFromPlayer(slot: ProEquipmentSlot | null, player: ProPlayerDetail): void {
+    if (!slot?.linked || !slot.catalogSlug) return;
+    const base = slot.targetType === 'BLADE' ? '/blade' : '/rubber';
+    this.router.navigate([base, slot.catalogSlug], {
+      queryParams: {
+        fromPlayer: player.slug,
+        fromPlayerName: player.name,
+      },
     });
   }
 
@@ -339,6 +472,7 @@ export class EquipmentAdminComponent implements OnInit {
 
   private openBladeEditor(detail: BladeDetail): void {
     this.editingRubber.set(null);
+    this.selectedPlayer.set(null);
     const cloned: BladeDetail = {
       ...detail,
       composition: {
@@ -357,6 +491,7 @@ export class EquipmentAdminComponent implements OnInit {
 
   private openRubberEditor(detail: RubberDetail): void {
     this.editingBlade.set(null);
+    this.selectedPlayer.set(null);
     const cloned: RubberDetail = {
       ...detail,
       ratings: { ...(detail.ratings ?? { speed: null, spin: null, control: null, stiffness: null }) },
@@ -400,13 +535,22 @@ export class EquipmentAdminComponent implements OnInit {
   }
 
   private clearEditorState(): void {
+    const wasPlayer = this.selectedPlayer() !== null;
     this.editingBlade.set(null);
     this.editingRubber.set(null);
+    this.selectedPlayer.set(null);
     this.metadataRows.set([]);
     this.manufacturerReview.set(null);
     this.expertReviews.set([]);
     this.initialSnapshot.set('');
     this.editorError.set(null);
+    if (wasPlayer && this.activeTab() === 'PLAYER') {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: 'players' },
+        replaceUrl: true,
+      });
+    }
   }
 
   // ---------- Form Mutations (trigger Signal change detection for isDirty) ----------
@@ -733,6 +877,73 @@ export class EquipmentAdminComponent implements OnInit {
     if (r?.id) {
       this.findSimilar('RUBBER', r.id, r.name, modifier);
     }
+  }
+
+  isMatched(targetType: EquipmentTargetType, id: string | null | undefined): boolean {
+    return this.favorites.isMatched(targetType, id);
+  }
+
+  isCurrentMatched(): boolean {
+    const b = this.editingBlade();
+    if (b?.id) return this.favorites.isMatched('BLADE', b.id);
+    const r = this.editingRubber();
+    if (r?.id) return this.favorites.isMatched('RUBBER', r.id);
+    return false;
+  }
+
+  toggleMatchForBladeSummary(item: BladeSummary): void {
+    const highlights = ['Catalogue'];
+    if (item.playStyleCategory) highlights.push(formatCategory(item.playStyleCategory));
+    if (item.construction) highlights.push(formatConstruction(item.construction));
+    if (item.weightGrams) highlights.push(`${item.weightGrams}g`);
+    this.toggleMatch('BLADE', item.id, highlights);
+  }
+
+  toggleMatchForRubberSummary(item: RubberSummary): void {
+    const highlights = ['Catalogue', formatRubberType(item.type)];
+    if (item.playStyleCategory) highlights.push(formatCategory(item.playStyleCategory));
+    if (item.hardness) highlights.push(`Dureté ${item.hardness}`);
+    this.toggleMatch('RUBBER', item.id, highlights);
+  }
+
+  toggleMatchForCurrent(): void {
+    const b = this.editingBlade();
+    if (b?.id) {
+      const highlights = ['Catalogue'];
+      if (b.playStyleCategory) highlights.push(formatCategory(b.playStyleCategory));
+      if (b.composition?.construction) highlights.push(formatConstruction(b.composition.construction));
+      if (b.weightGrams) highlights.push(`${b.weightGrams}g`);
+      this.toggleMatch('BLADE', b.id, highlights);
+      return;
+    }
+    const r = this.editingRubber();
+    if (r?.id) {
+      const highlights = ['Catalogue', formatRubberType(r.type)];
+      if (r.playStyleCategory) highlights.push(formatCategory(r.playStyleCategory));
+      if (r.hardness) highlights.push(`Dureté ${r.hardness}`);
+      this.toggleMatch('RUBBER', r.id, highlights);
+    }
+  }
+
+  private toggleMatch(targetType: EquipmentTargetType, id: string, highlights: string[]): void {
+    if (!this.auth.isLoggedIn()) {
+      this.showToast('🔒 Connectez-vous (onglet Compte) pour enregistrer ce match');
+      return;
+    }
+    const existing = this.favorites.findMatchEntry(targetType, id);
+    if (existing) {
+      this.favorites.removeMatch(existing.id);
+      this.showToast('Match retiré de vos favoris');
+      return;
+    }
+    this.favorites.addFromCatalog({
+      targetType,
+      targetId: id,
+      searchQuery: 'Ajouté depuis le catalogue',
+      highlights,
+      onSuccess: () => this.showToast('♥ Ajouté à vos Matchs'),
+      onError: () => this.showToast('Impossible d’enregistrer ce match'),
+    });
   }
 
   splitBullets(content: string): string[] {

@@ -10,6 +10,10 @@ import {
   EquipmentCategory,
   EquipmentTargetType,
   PageResult,
+  ProGrip,
+  ProPlayerDetail,
+  ProPlayerSummary,
+  ProPlayingStyle,
   RubberDetail,
   RubberSummary,
   RubberType,
@@ -159,5 +163,29 @@ export class EquipmentApiService {
       roles,
       credentials,
     });
+  }
+
+  searchProPlayers(filters: {
+    q?: string;
+    style?: ProPlayingStyle | '';
+    grip?: ProGrip | '';
+    country?: string;
+    page: number;
+    size: number;
+  }): Observable<PageResult<ProPlayerSummary>> {
+    let params = new HttpParams().set('page', filters.page).set('size', filters.size);
+    if (filters.q?.trim()) params = params.set('q', filters.q.trim());
+    if (filters.style) params = params.set('style', filters.style);
+    if (filters.grip) params = params.set('grip', filters.grip);
+    if (filters.country) params = params.set('country', filters.country);
+    return this.http.get<PageResult<ProPlayerSummary>>(`${this.baseUrl}/api/players`, { params });
+  }
+
+  getProPlayerBySlug(slug: string): Observable<ProPlayerDetail> {
+    return this.http.get<ProPlayerDetail>(`${this.baseUrl}/api/players/${encodeURIComponent(slug)}`);
+  }
+
+  getProPlayerCountries(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/api/players/countries`);
   }
 }

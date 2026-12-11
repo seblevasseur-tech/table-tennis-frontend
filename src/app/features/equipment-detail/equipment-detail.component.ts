@@ -18,7 +18,16 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
   template: `
     <div class="detail-page">
       <header class="detail-topbar">
-        <a routerLink="/discover" class="back-link">← Découvrir</a>
+        @if (fromPlayerSlug(); as playerSlug) {
+          <a
+            [routerLink]="['/admin']"
+            [queryParams]="{ tab: 'players', player: playerSlug }"
+            class="back-link back-player-btn">
+            ← {{ fromPlayerName() ? 'Retour vers ' + fromPlayerName() : 'Retour au joueur' }}
+          </a>
+        } @else {
+          <a routerLink="/discover" class="back-link">← Découvrir</a>
+        }
         @if (card(); as c) {
           <button type="button" class="btn-share-top" (click)="shareCurrent()">
             {{ shareStatus() === 'copied' ? '✓ Lien copié' : '📤 Partager' }}
@@ -69,6 +78,16 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
       min-height: 36px;
       display: inline-flex;
       align-items: center;
+    }
+    .back-player-btn {
+      padding: 0 12px;
+      border-radius: 999px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      max-width: 68%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .btn-share-top {
       min-height: 36px;
@@ -130,12 +149,19 @@ export class EquipmentDetailComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly card = signal<EquipmentCardMatch | null>(null);
   readonly shareStatus = signal<'idle' | 'copied'>('idle');
+  readonly fromPlayerSlug = signal<string | null>(null);
+  readonly fromPlayerName = signal<string | null>(null);
 
   private readonly slug = computed(() => this.card()?.blade?.slug ?? this.card()?.rubber?.slug ?? '');
   private readonly brand = computed(() => this.card()?.blade?.brand ?? this.card()?.rubber?.brand ?? '');
   private readonly name = computed(() => this.card()?.blade?.name ?? this.card()?.rubber?.name ?? '');
 
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe((qp) => {
+      this.fromPlayerSlug.set(qp.get('fromPlayer'));
+      this.fromPlayerName.set(qp.get('fromPlayerName'));
+    });
+
     this.route.paramMap.subscribe((params) => {
       const slug = params.get('slug') || '';
       const targetType = (this.route.snapshot.data['targetType'] as EquipmentTargetType) || 'BLADE';
