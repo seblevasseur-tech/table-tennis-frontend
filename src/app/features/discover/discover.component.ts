@@ -431,9 +431,10 @@ export class DiscoverComponent {
       label: 'Polyvalent, léger & défense',
       targetType: 'BLADE',
       queries: [
-        'Bois polyvalent ALL+ contrôle régulier',
+        'Bois sans carbone moins de 85g contrôle toucher',
+        'Bois polyvalent ALL+ pas trop rapide régulier',
         'Bois léger balsa 75g contrôle ALL',
-        'Bois défensif DEF contrôle toucher',
+        'Bois défensif DEF coupe contrôle',
       ],
     },
     {
@@ -449,8 +450,9 @@ export class DiscoverComponent {
       label: 'Backside polyvalent & collant',
       targetType: 'RUBBER',
       queries: [
-        'Backside collant dur chinois topspin',
-        'Backside tendre contrôle ALL+ toucher',
+        'Backside tolérant rejet haut pour sécuriser mon revers',
+        'Backside non collant tendre 42° contrôle ALL+',
+        'Backside collant dur chinois topspin rotation',
         'Backside contrôle régulier jeu complet ALL',
       ],
     },
