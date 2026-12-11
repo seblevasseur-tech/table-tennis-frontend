@@ -4,7 +4,6 @@ import {
   ReviewDto,
   formatAuthorType,
   formatCategory,
-  formatConstruction,
   formatRubberType,
 } from '../../core/models/equipment.models';
 import { EquipmentApiService } from '../../core/services/api.service';
@@ -72,9 +71,6 @@ const REDUNDANT_META_KEYS = new Set([
                 @if (b.composition.plyCount) {
                   <div class="spec-cell"><span>Plis</span><strong>{{ b.composition.plyCount }} plis</strong></div>
                 }
-                @if (b.composition.construction) {
-                  <div class="spec-cell"><span>Structure</span><strong>{{ formatConstruction(b.composition.construction) }}</strong></div>
-                }
                 @if (b.ratings.speed) {
                   <div class="spec-cell"><span>Vitesse</span><strong>{{ b.ratings.speed }}</strong></div>
                 }
@@ -85,7 +81,7 @@ const REDUNDANT_META_KEYS = new Set([
 
               @if (b.composition.plies.length > 0) {
                 <div class="composition-line">
-                  <span class="comp-label">Plis :</span>
+                  <span class="comp-label">Composition :</span>
                   @for (ply of b.composition.plies; track $index) {
                     <span class="ply-chip">{{ ply }}</span>
                   }
@@ -488,7 +484,6 @@ export class TinderCardComponent {
   readonly card = input.required<EquipmentCardMatch>();
   readonly showExtraMeta = signal(false);
 
-  readonly formatConstruction = formatConstruction;
   readonly formatRubberType = formatRubberType;
   readonly formatAuthorType = formatAuthorType;
 
