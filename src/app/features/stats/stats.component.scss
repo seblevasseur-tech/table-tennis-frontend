@@ -133,11 +133,11 @@
 }
 
 .pro-avatar {
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   border-radius: 999px;
-  background: #fff;
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #bfdbfe;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -148,7 +148,9 @@
 .pro-avatar img {
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
+  object-position: top center;
 }
 
 .pro-meta {
