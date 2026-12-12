@@ -163,9 +163,36 @@ interface SuggestionGroup {
           <div class="state-box">Analyse des {{ targetType() === 'BLADE' ? 'bois' : 'revêtements' }} en cours...</div>
         } @else {
           @if (currentCard(); as card) {
-            <app-tinder-card [card]="card" />
+            <div class="swipe-stage">
+              <div
+                class="swipe-card-wrap"
+                [class.swiping]="isSwiping()"
+                [class.fly-left]="flyDirection() === 'left'"
+                [class.fly-right]="flyDirection() === 'right'"
+                [style.transform]="cardTransform()"
+                (touchstart)="onTouchStart($event)"
+                (touchmove)="onTouchMove($event)"
+                (touchend)="onTouchEnd()"
+                (touchcancel)="onTouchCancel()">
+                @if (swipeHint() === 'like') {
+                  <div class="swipe-stamp like" [style.opacity]="swipeStampOpacity()">♥ MATCH</div>
+                } @else if (swipeHint() === 'pass') {
+                  <div class="swipe-stamp pass" [style.opacity]="swipeStampOpacity()">✕ PASSER</div>
+                }
+                <app-tinder-card [card]="card" />
+              </div>
+            </div>
 
             <div class="swipe-bar">
+              <button
+                type="button"
+                class="swipe-btn undo"
+                [disabled]="!canGoBack()"
+                (click)="goBack()"
+                aria-label="Revenir à la fiche précédente"
+                title="Revenir à la fiche précédente">
+                ↩ Retour
+              </button>
               <button type="button" class="swipe-btn pass" (click)="passCurrent()" aria-label="Passer">
                 ✕ Passer
               </button>
@@ -179,7 +206,12 @@ interface SuggestionGroup {
                 <p>Aucun {{ targetType() === 'BLADE' ? 'bois' : 'revêtement' }} ne correspond à cette recherche. Essayez d'autres mots-clés ou une suggestion ci-dessus.</p>
               } @else {
                 <p>Vous avez parcouru toutes les fiches de cette recherche.</p>
-                <button type="button" class="btn-retry" (click)="restartDeck()">Revoir les fiches</button>
+                <div class="end-actions">
+                  @if (canGoBack()) {
+                    <button type="button" class="btn-back-end" (click)="goBack()">↩ Fiche précédente</button>
+                  }
+                  <button type="button" class="btn-retry" (click)="restartDeck()">Revoir les fiches</button>
+                </div>
               }
             </div>
           }
@@ -459,11 +491,58 @@ interface SuggestionGroup {
       font-size: 12px;
       font-weight: 700;
     }
+    .swipe-stage {
+      overflow-x: hidden;
+      padding: 2px 0;
+    }
+    .swipe-card-wrap {
+      position: relative;
+      touch-action: pan-y;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    .swipe-card-wrap.swiping {
+      transition: none;
+    }
+    .swipe-card-wrap.fly-left {
+      transform: translate3d(-115%, 0, 0) rotate(-9deg) !important;
+      opacity: 0;
+      transition: transform 0.17s ease-in, opacity 0.17s ease-in;
+    }
+    .swipe-card-wrap.fly-right {
+      transform: translate3d(115%, 0, 0) rotate(9deg) !important;
+      opacity: 0;
+      transition: transform 0.17s ease-in, opacity 0.17s ease-in;
+    }
+    .swipe-stamp {
+      position: absolute;
+      top: 18px;
+      z-index: 20;
+      pointer-events: none;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      border: 2.5px solid currentColor;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: var(--shadow-md);
+    }
+    .swipe-stamp.like {
+      left: 14px;
+      color: var(--success);
+      transform: rotate(-10deg);
+    }
+    .swipe-stamp.pass {
+      right: 14px;
+      color: var(--danger);
+      transform: rotate(10deg);
+    }
     .swipe-bar {
       position: sticky;
       bottom: calc(var(--nav-height) + 8px);
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: auto 1fr 1fr;
       gap: 8px;
       padding-top: 2px;
       z-index: 50;
@@ -471,10 +550,21 @@ interface SuggestionGroup {
     .swipe-btn {
       min-height: 44px;
       border-radius: 12px;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 800;
       border: 1px solid transparent;
       box-shadow: var(--shadow-md);
+    }
+    .swipe-btn.undo {
+      padding: 0 12px;
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      font-size: 13.5px;
+    }
+    .swipe-btn.undo:disabled {
+      opacity: 0.42;
+      box-shadow: none;
     }
     .swipe-btn.pass {
       background: var(--surface);
@@ -492,6 +582,21 @@ interface SuggestionGroup {
       border-radius: 16px;
       padding: 28px 16px;
       color: var(--text-muted);
+    }
+    .end-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-back-end {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-weight: 700;
     }
     .btn-retry {
       min-height: 44px;
@@ -607,6 +712,33 @@ export class DiscoverComponent implements OnInit {
   readonly cards = signal<EquipmentCardMatch[]>([]);
   readonly currentIndex = signal(0);
   readonly feedback = signal<string | null>(null);
+
+  // Lightweight horizontal touch swipe state
+  readonly swipeOffsetX = signal(0);
+  readonly isSwiping = signal(false);
+  readonly flyDirection = signal<'left' | 'right' | null>(null);
+  private touchStartX = 0;
+  private touchStartY = 0;
+  private touchLockAxis: 'x' | 'y' | null = null;
+  private readonly swipeThresholdPx = 85;
+
+  readonly canGoBack = computed(() => this.currentIndex() > 0 && this.cards().length > 0);
+  readonly cardTransform = computed(() => {
+    const dx = this.swipeOffsetX();
+    if (dx === 0) return '';
+    const rot = Math.max(-10, Math.min(10, dx * 0.045));
+    return `translate3d(${dx}px, 0, 0) rotate(${rot}deg)`;
+  });
+  readonly swipeHint = computed<'like' | 'pass' | null>(() => {
+    const dx = this.swipeOffsetX();
+    if (dx > 28) return 'like';
+    if (dx < -28) return 'pass';
+    return null;
+  });
+  readonly swipeStampOpacity = computed(() => {
+    const abs = Math.abs(this.swipeOffsetX());
+    return Math.min(1, Math.max(0, (abs - 28) / (this.swipeThresholdPx - 28)));
+  });
 
   readonly searchPlaceholder = computed(() =>
     this.targetType() === 'BLADE'
@@ -761,6 +893,94 @@ export class DiscoverComponent implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  goBack(): void {
+    if (!this.canGoBack()) return;
+    this.resetSwipeState();
+    this.authPrompt.set(false);
+    this.currentIndex.update((i) => Math.max(0, i - 1));
+    this.showFeedback('↩ Retour à la fiche précédente');
+  }
+
+  onTouchStart(event: TouchEvent): void {
+    if (event.touches.length !== 1 || this.flyDirection() !== null) return;
+    const t = event.touches[0];
+    this.touchStartX = t.clientX;
+    this.touchStartY = t.clientY;
+    this.touchLockAxis = null;
+    this.isSwiping.set(false);
+  }
+
+  onTouchMove(event: TouchEvent): void {
+    if (event.touches.length !== 1 || this.flyDirection() !== null) return;
+    const t = event.touches[0];
+    const dx = t.clientX - this.touchStartX;
+    const dy = t.clientY - this.touchStartY;
+
+    if (this.touchLockAxis === null) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        this.touchLockAxis = 'x';
+        this.isSwiping.set(true);
+      } else {
+        this.touchLockAxis = 'y';
+        return;
+      }
+    }
+
+    if (this.touchLockAxis === 'x') {
+      if (event.cancelable) event.preventDefault();
+      // Gentle resistance beyond 150px
+      const clamped = Math.abs(dx) <= 150 ? dx : Math.sign(dx) * (150 + (Math.abs(dx) - 150) * 0.35);
+      this.swipeOffsetX.set(clamped);
+    }
+  }
+
+  onTouchEnd(): void {
+    if (this.touchLockAxis !== 'x') {
+      this.resetSwipeState();
+      return;
+    }
+    const dx = this.swipeOffsetX();
+    this.isSwiping.set(false);
+    this.touchLockAxis = null;
+
+    if (dx >= this.swipeThresholdPx) {
+      if (!this.auth.isLoggedIn()) {
+        this.swipeOffsetX.set(0);
+        this.likeCurrent();
+        return;
+      }
+      this.flyDirection.set('right');
+      setTimeout(() => {
+        this.likeCurrent();
+        this.resetSwipeState();
+      }, 170);
+      return;
+    }
+
+    if (dx <= -this.swipeThresholdPx) {
+      this.flyDirection.set('left');
+      setTimeout(() => {
+        this.passCurrent();
+        this.resetSwipeState();
+      }, 170);
+      return;
+    }
+
+    this.swipeOffsetX.set(0);
+  }
+
+  onTouchCancel(): void {
+    this.resetSwipeState();
+  }
+
+  private resetSwipeState(): void {
+    this.swipeOffsetX.set(0);
+    this.isSwiping.set(false);
+    this.flyDirection.set(null);
+    this.touchLockAxis = null;
   }
 
   passCurrent(): void {

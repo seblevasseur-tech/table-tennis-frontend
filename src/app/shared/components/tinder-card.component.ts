@@ -69,28 +69,6 @@ const REDUNDANT_META_KEYS = new Set([
             </div>
             <div class="brand-name">{{ equipmentBrand() }}</div>
             <h2 class="equip-name">{{ equipmentName() }}</h2>
-            @if (estimatedSales() !== null || recentPopularity() !== null) {
-              <div class="popularity-row">
-                @if (estimatedSales() !== null) {
-                  <div
-                    class="sales-badge"
-                    [class.bestseller]="isBestSeller()"
-                    [title]="'Estimation mondiale cumulée : ' + estimatedSalesFull() + ' (influence le score de match)'">
-                    <span class="sales-icon">{{ isBestSeller() ? '🔥' : '📊' }}</span>
-                    <span>Ventes est. : <strong>{{ estimatedSalesLabel() }}</strong></span>
-                  </div>
-                }
-                @if (recentPopularity() !== null) {
-                  <div
-                    class="trend-badge"
-                    [class.trending]="isTrending()"
-                    [title]="'Popularité estimée sur les 12 derniers mois : ' + recentPopularityLabel() + ' (influence le score de match)'">
-                    <span class="sales-icon">{{ isTrending() ? '⚡' : '📈' }}</span>
-                    <span>12 mois : <strong>{{ recentPopularityLabel() }}</strong></span>
-                  </div>
-                }
-              </div>
-            }
           </div>
         </div>
 
@@ -101,6 +79,34 @@ const REDUNDANT_META_KEYS = new Set([
                 <span class="highlight-chip">✓ {{ h }}</span>
               }
             </div>
+          }
+
+          @if (estimatedSales() !== null || recentPopularity() !== null) {
+            <section class="market-grid" aria-label="Popularité et estimations de ventes">
+              @if (estimatedSales() !== null) {
+                <div
+                  class="market-card"
+                  [class.bestseller]="isBestSeller()"
+                  [title]="'Estimation mondiale cumulée depuis la sortie : ' + estimatedSalesFull()">
+                  <span class="market-label">Ventes mondiales (estim.)</span>
+                  <strong class="market-value">{{ estimatedSalesLabel() }}</strong>
+                  <span class="market-sub">{{ salesTierLabel() }}</span>
+                </div>
+              }
+              @if (recentPopularity(); as pop) {
+                <div
+                  class="market-card"
+                  [class.trending]="isTrending()"
+                  title="Indice estimé d'intérêt et d'achats sur les 12 derniers mois (sur 10)">
+                  <span class="market-label">Popularité (12 derniers mois)</span>
+                  <strong class="market-value">{{ recentPopularityLabel() }}</strong>
+                  <div class="pop-bar" aria-hidden="true">
+                    <div class="pop-bar-fill" [style.width.%]="pop * 10"></div>
+                  </div>
+                  <span class="market-sub">{{ recentPopularityTierLabel() }}</span>
+                </div>
+              }
+            </section>
           }
 
           <!-- Caractéristiques condensées en grille 3 colonnes -->
@@ -362,43 +368,74 @@ const REDUNDANT_META_KEYS = new Set([
       line-height: 1.2;
       color: var(--text);
     }
-    .popularity-row {
+    .market-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .market-card {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 9px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-      margin-top: 3px;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
-    .sales-badge,
-    .trend-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      line-height: 1.3;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      color: #334155;
-    }
-    .sales-badge.bestseller {
+    .market-card.bestseller {
       background: #fffbeb;
       border-color: #fcd34d;
-      color: #92400e;
     }
-    .trend-badge.trending {
+    .market-card.trending {
       background: #fdf2f8;
       border-color: #f9a8d4;
+    }
+    .market-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+    .market-card.bestseller .market-label {
+      color: #b45309;
+    }
+    .market-card.trending .market-label {
+      color: #be185d;
+    }
+    .market-value {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .market-card.bestseller .market-value {
+      color: #92400e;
+    }
+    .market-card.trending .market-value {
       color: #9d174d;
     }
-    .sales-badge strong,
-    .trend-badge strong {
-      font-weight: 800;
+    .market-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.2;
     }
-    .sales-icon {
-      font-size: 11px;
-      line-height: 1;
+    .pop-bar {
+      height: 4px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.1);
+      overflow: hidden;
+      margin: 2px 0 1px;
+    }
+    .pop-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+    }
+    .market-card.trending .pop-bar-fill {
+      background: #db2777;
     }
     .card-body {
       padding: 10px 12px 12px;
@@ -682,6 +719,20 @@ export class TinderCardComponent {
     if (sales == null) return false;
     return this.card().targetType === 'BLADE' ? sales >= 200_000 : sales >= 1_200_000;
   });
+  readonly salesTierLabel = computed(() => {
+    const sales = this.estimatedSales();
+    if (sales == null) return '';
+    if (this.card().targetType === 'BLADE') {
+      if (sales >= 350_000) return '🔥 Best-seller mondial';
+      if (sales >= 120_000) return 'Référence très répandue';
+      if (sales >= 35_000) return 'Modèle courant';
+      return 'Diffusion ciblée';
+    }
+    if (sales >= 2_000_000) return '🔥 Best-seller mondial';
+    if (sales >= 750_000) return 'Référence très répandue';
+    if (sales >= 200_000) return 'Modèle courant';
+    return 'Diffusion ciblée';
+  });
   readonly recentPopularity = computed<number | null>(() => {
     const meta = this.card().blade?.metadata ?? this.card().rubber?.metadata;
     return parseRecentPopularity(meta);
@@ -690,6 +741,15 @@ export class TinderCardComponent {
   readonly isTrending = computed(() => {
     const score = this.recentPopularity();
     return score !== null && score >= 8.5;
+  });
+  readonly recentPopularityTierLabel = computed(() => {
+    const score = this.recentPopularity();
+    if (score == null) return '';
+    if (score >= 9.0) return '⚡ Très recherché';
+    if (score >= 8.0) return '🔥 Forte tendance';
+    if (score >= 6.5) return 'Populaire en ce moment';
+    if (score >= 5.0) return 'Demande régulière';
+    return 'Peu recherché';
   });
 
   constructor() {

@@ -1,8 +1,11 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { EquipmentTargetType } from '../../core/models/equipment.models';
 import { AuthService } from '../../core/services/auth.service';
 import { FavoritesService } from '../../core/services/favorites.service';
 import { TinderCardComponent } from '../../shared/components/tinder-card.component';
+
+type MatchFilter = 'ALL' | EquipmentTargetType;
 
 @Component({
   selector: 'app-favorites',
@@ -33,28 +36,61 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
 
         @if (favorites.entries().length === 0) {
           <div class="empty-box">
-            Aucun match enregistré pour le moment. Lancez une recherche dans « Découvrir » pour sauvegarder vos favoris !
+            Aucun match enregistré pour le moment. Lancez une recherche dans « Découvrir » ou ajoutez un matériel depuis le « Catalogue » !
           </div>
         } @else {
-          <div class="fav-list">
-            @for (entry of favorites.entries(); track entry.id) {
-              <div class="saved-match-item">
-                <div class="saved-match-bar">
-                  <span class="query-tag">
-                    🔍 {{ entry.searchQuery ? '« ' + entry.searchQuery + ' »' : 'Recherche enregistrée' }}
-                  </span>
-                  <button
-                    type="button"
-                    class="btn-del"
-                    (click)="favorites.removeMatch(entry.id)"
-                    aria-label="Supprimer ce match">
-                    🗑 Supprimer
-                  </button>
-                </div>
-                <app-tinder-card [card]="entry.card" />
-              </div>
-            }
+          <div class="filter-pills" role="tablist" aria-label="Filtrer mes matchs par type">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="activeFilter() === 'ALL'"
+              [class.active]="activeFilter() === 'ALL'"
+              (click)="activeFilter.set('ALL')">
+              Tous ({{ favorites.entries().length }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="activeFilter() === 'BLADE'"
+              [class.active]="activeFilter() === 'BLADE'"
+              (click)="activeFilter.set('BLADE')">
+              🏓 Bois ({{ bladeCount() }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="activeFilter() === 'RUBBER'"
+              [class.active]="activeFilter() === 'RUBBER'"
+              (click)="activeFilter.set('RUBBER')">
+              🔴 Revêt. ({{ rubberCount() }})
+            </button>
           </div>
+
+          @if (filteredEntries().length === 0) {
+            <div class="empty-box">
+              {{ activeFilter() === 'BLADE' ? 'Aucun bois enregistré dans vos matchs.' : 'Aucun revêtement enregistré dans vos matchs.' }}
+            </div>
+          } @else {
+            <div class="fav-list">
+              @for (entry of filteredEntries(); track entry.id) {
+                <div class="saved-match-item">
+                  <div class="saved-match-bar">
+                    <span class="query-tag">
+                      🔍 {{ entry.searchQuery ? '« ' + entry.searchQuery + ' »' : 'Recherche enregistrée' }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn-del"
+                      (click)="favorites.removeMatch(entry.id)"
+                      aria-label="Supprimer ce match">
+                      🗑 Supprimer
+                    </button>
+                  </div>
+                  <app-tinder-card [card]="entry.card" />
+                </div>
+              }
+            </div>
+          }
         }
       }
     </div>
@@ -71,9 +107,34 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
       font-weight: 800;
     }
     .fav-header p {
-      margin: 4px 0 14px;
+      margin: 4px 0 12px;
       font-size: 13px;
       color: var(--text-muted);
+    }
+    .filter-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-muted);
+      padding: 3px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .filter-pills button {
+      min-height: 36px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 0 6px;
+    }
+    .filter-pills button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
     }
     .auth-gate {
       background: var(--surface);
@@ -169,6 +230,21 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
 export class FavoritesComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly favorites = inject(FavoritesService);
+
+  readonly activeFilter = signal<MatchFilter>('ALL');
+
+  readonly bladeCount = computed(
+    () => this.favorites.entries().filter((e) => e.card.targetType === 'BLADE').length
+  );
+  readonly rubberCount = computed(
+    () => this.favorites.entries().filter((e) => e.card.targetType === 'RUBBER').length
+  );
+  readonly filteredEntries = computed(() => {
+    const filter = this.activeFilter();
+    const list = this.favorites.entries();
+    if (filter === 'ALL') return list;
+    return list.filter((e) => e.card.targetType === filter);
+  });
 
   ngOnInit(): void {
     if (this.auth.isLoggedIn()) {

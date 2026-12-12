@@ -11,6 +11,10 @@
     <span class="icon">📋</span>
     <span>{{ auth.isReviewer() ? 'Admin' : 'Catalogue' }}</span>
   </a>
+  <a routerLink="/stats" routerLinkActive="active">
+    <span class="icon">📊</span>
+    <span>Stats</span>
+  </a>
   @if (auth.isLoggedIn()) {
     <a routerLink="/favorites" routerLinkActive="active">
       <span class="icon">♥</span>

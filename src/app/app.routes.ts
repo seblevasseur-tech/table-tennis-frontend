@@ -31,6 +31,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'stats',
+    loadComponent: () =>
+      import('./features/stats/stats.component').then((m) => m.StatsComponent),
+  },
+  {
     path: 'favorites',
     loadComponent: () =>
       import('./features/favorites/favorites.component').then((m) => m.FavoritesComponent),

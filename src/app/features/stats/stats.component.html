@@ -1,0 +1,945 @@
+<div class="stats-page">
+  <!-- En-tête compact + Switch Pros / Bois / Revêtements -->
+  <header class="stats-hero">
+    <div class="hero-top">
+      <h1>📊 Statistiques</h1>
+      <div class="scope-pills" role="tablist" aria-label="Périmètre analysé">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="scope() === 'PRO'"
+          [class.active]="scope() === 'PRO'"
+          (click)="setScope('PRO')">
+          🏆 Pros
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="scope() === 'BLADE'"
+          [class.active]="scope() === 'BLADE'"
+          (click)="setScope('BLADE')">
+          🏓 Bois
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="scope() === 'RUBBER'"
+          [class.active]="scope() === 'RUBBER'"
+          (click)="setScope('RUBBER')">
+          🔴 Revêt.
+        </button>
+      </div>
+    </div>
+
+    <!-- Recherche rapide par tag joueur en mode Pros -->
+    @if (isProScope()) {
+      <form class="tag-search-bar" (ngSubmit)="applyProTagQuery()">
+        <input
+          type="search"
+          name="tagQuery"
+          [ngModel]="proTagInput()"
+          (ngModelChange)="onProTagInputChange($event)"
+          placeholder="Tag joueur : ex. rotation coup droit, picot revers..." />
+        <button type="submit">Filtrer</button>
+      </form>
+
+      @if (matchingProTagSuggestions().length > 0) {
+        <div class="tag-suggest-strip" aria-label="Tags de joueurs suggérés">
+          @for (tag of matchingProTagSuggestions(); track tag) {
+            <button type="button" class="tag-suggest-chip" (click)="pickProTagSuggestion(tag)">
+              + {{ tag }}
+            </button>
+          }
+        </div>
+      }
+    }
+
+    <!-- Sélecteur de sortie (axe du graphique) -->
+    <div class="presets-strip" role="tablist" aria-label="Sortie à afficher">
+      @if (isProScope()) {
+        @for (p of proPresets; track p.dimension) {
+          <button
+            type="button"
+            role="tab"
+            class="preset-pill"
+            [attr.aria-selected]="proGroupBy() === p.dimension"
+            [class.active]="proGroupBy() === p.dimension"
+            (click)="selectProPreset(p.dimension)">
+            <span>{{ p.icon }}</span>
+            <span>{{ p.label }}</span>
+          </button>
+        }
+      } @else {
+        @for (p of visibleEquipPresets(); track p.dimension) {
+          <button
+            type="button"
+            role="tab"
+            class="preset-pill"
+            [attr.aria-selected]="groupBy() === p.dimension"
+            [class.active]="groupBy() === p.dimension"
+            (click)="selectEquipPreset(p.dimension)">
+            <span>{{ p.icon }}</span>
+            <span>{{ p.label }}</span>
+          </button>
+        }
+      }
+    </div>
+
+    <!-- Barre Filtres compacte + puces actives supprimables en 1 tap -->
+    <div class="filter-bar">
+      <button
+        type="button"
+        class="btn-open-filters"
+        [class.has-active]="activeFilterCount() > 0"
+        (click)="filterDrawerOpen.set(true)">
+        🎛 Filtres
+        @if (activeFilterCount() > 0) {
+          <span class="filter-badge">{{ activeFilterCount() }}</span>
+        }
+      </button>
+
+      @for (chip of activeChips(); track chip.id) {
+        <button type="button" class="active-chip" (click)="chip.remove()">
+          <span>{{ chip.label }}</span>
+          <span class="chip-x" aria-hidden="true">✕</span>
+        </button>
+      }
+
+      @if (activeFilterCount() >= 2) {
+        <button type="button" class="btn-clear-all" (click)="resetAllFilters()">Tout effacer</button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-box">{{ error() }}</div>
+  }
+
+  <!-- ================= MODE JOUEURS PROS ================= -->
+  @if (isProScope()) {
+    @if (proSummary(); as ps) {
+      <section class="kpi-grid" aria-label="Indicateurs joueurs pros">
+        <div class="kpi-card">
+          <span class="kpi-label">Joueurs pros</span>
+          <strong class="kpi-val">{{ ps.totalMatching.toLocaleString('fr-FR') }}</strong>
+          <span class="kpi-sub">{{ ps.kpis.rankedPlayers }} classés WTT</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Raquette connue</span>
+          <strong class="kpi-val">{{ ps.kpis.withFullRacketPct }}%</strong>
+          <span class="kpi-sub">Bois + CD + RV</span>
+        </div>
+        <div class="kpi-card accent">
+          <span class="kpi-label">Âge moyen</span>
+          <strong class="kpi-val">
+            {{ ps.kpis.avgAge != null ? ps.kpis.avgAge.toFixed(1).replace('.', ',') + ' ans' : '—' }}
+          </strong>
+          <span class="kpi-sub">Circuit pro</span>
+        </div>
+      </section>
+
+      <section class="chart-card" [class.loading]="loadingSummary()">
+        <div class="chart-controls">
+          <div class="pro-chart-subtitle">
+            @switch (proGroupBy()) {
+              @case ('ALL_BRANDS') { Sortie : Marques jouées (% des joueurs) }
+              @case ('BLADE_BRAND') { Sortie : Marques de bois jouées }
+              @case ('BLADE_MODEL') { Sortie : Modèles de bois les plus joués }
+              @case ('FH_RUBBER_BRAND') { Sortie : Marques coup droit (CD) }
+              @case ('FH_RUBBER_MODEL') { Sortie : Revêtements coup droit (CD) }
+              @case ('BH_RUBBER_BRAND') { Sortie : Marques revers (RV) }
+              @case ('BH_RUBBER_MODEL') { Sortie : Revêtements revers (RV) }
+              @case ('PLAY_STYLE_TAG') { Sortie : Tags de jeu (% des joueurs) }
+              @case ('COUNTRY') { Sortie : Répartition par pays }
+              @case ('GRIP') { Sortie : Répartition par prise }
+              @case ('PLAYING_STYLE') { Sortie : Attaquant vs Défenseur }
+              @case ('GENDER') { Sortie : Hommes vs Femmes }
+            }
+          </div>
+          @if (canUseDonut()) {
+            <div class="viz-switch" aria-label="Type de graphique">
+              <button
+                type="button"
+                [class.active]="effectiveChart() === 'HORIZONTAL_BAR'"
+                (click)="setChartType('HORIZONTAL_BAR')"
+                title="Barres horizontales"
+                aria-label="Barres horizontales">
+                ▬
+              </button>
+              <button
+                type="button"
+                [class.active]="effectiveChart() === 'DONUT'"
+                (click)="setChartType('DONUT')"
+                title="Diagramme circulaire"
+                aria-label="Diagramme circulaire">
+                ◔
+              </button>
+            </div>
+          }
+        </div>
+
+        @if (effectiveChart() === 'DONUT') {
+          <app-donut-chart
+            [buckets]="ps.buckets"
+            metric="COUNT"
+            [totalMatching]="ps.totalMatching"
+            [selectedKey]="selectedBucket()?.key ?? null"
+            (selectBucket)="onSelectBucket($event)" />
+        } @else {
+          <app-horizontal-bar-chart
+            [buckets]="ps.buckets"
+            metric="COUNT"
+            [selectedKey]="selectedBucket()?.key ?? null"
+            (selectBucket)="onSelectBucket($event)" />
+        }
+
+        @if (!selectedBucket() && ps.buckets.length > 0) {
+          <p class="tap-hint">👆 Touchez une marque ou une barre pour voir les joueurs pros et leurs raquettes.</p>
+        }
+      </section>
+
+      <!-- Drill-down Joueurs Pros OU Top 5 joueurs -->
+      @if (selectedBucket(); as bucket) {
+        <section class="drill-card">
+          <div class="drill-head">
+            <div class="drill-title">
+              <h2>{{ bucket.label }}</h2>
+              <span class="drill-count">{{ proDrillResult()?.totalElements ?? bucket.count }} joueurs</span>
+            </div>
+            <button type="button" class="btn-close-drill" (click)="clearDrilldown()" aria-label="Fermer le détail">✕</button>
+          </div>
+
+          @if (loadingDrill()) {
+            <div class="loading-inline">Chargement des joueurs...</div>
+          } @else {
+            @if (proDrillResult(); as page) {
+              <div class="items-list">
+                @for (p of page.items; track p.id) {
+                  <div class="pro-card">
+                    <div class="pro-head">
+                      <div class="pro-avatar">
+                        @if (p.imagePath) {
+                          <img [src]="resolveImage(p.imagePath)" [alt]="p.name" loading="lazy" />
+                        } @else {
+                          <span>🏓</span>
+                        }
+                      </div>
+                      <div class="pro-meta">
+                        <div class="pro-name-row">
+                          <strong>{{ p.name }}</strong>
+                          @if (p.worldRanking != null) {
+                            <span class="wtt-rank">#{{ p.worldRanking }} WTT</span>
+                          }
+                        </div>
+                        <div class="pro-sub">
+                          @if (p.country) { <span>{{ p.country }}</span> }
+                          @if (p.playingStyle) { <span>· {{ p.playingStyle === 'DEFENSE' ? 'Défenseur' : 'Attaquant' }}</span> }
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="racket-slots">
+                      @if (p.bladeName) {
+                        <button
+                          type="button"
+                          class="slot-row"
+                          [class.clickable]="!!p.bladeSlug"
+                          [disabled]="!p.bladeSlug"
+                          (click)="openLinkedEquipment('BLADE', p.bladeSlug)">
+                          <span class="slot-tag">Bois</span>
+                          <span class="slot-val">{{ p.bladeName }}</span>
+                          @if (p.bladeSlug) { <span class="slot-arrow">›</span> }
+                        </button>
+                      }
+                      @if (p.forehandRubberName) {
+                        <button
+                          type="button"
+                          class="slot-row"
+                          [class.clickable]="!!p.forehandRubberSlug"
+                          [disabled]="!p.forehandRubberSlug"
+                          (click)="openLinkedEquipment('RUBBER', p.forehandRubberSlug)">
+                          <span class="slot-tag fh">CD</span>
+                          <span class="slot-val">{{ p.forehandRubberName }}</span>
+                          @if (p.forehandRubberSlug) { <span class="slot-arrow">›</span> }
+                        </button>
+                      }
+                      @if (p.backhandRubberName) {
+                        <button
+                          type="button"
+                          class="slot-row"
+                          [class.clickable]="!!p.backhandRubberSlug"
+                          [disabled]="!p.backhandRubberSlug"
+                          (click)="openLinkedEquipment('RUBBER', p.backhandRubberSlug)">
+                          <span class="slot-tag bh">RV</span>
+                          <span class="slot-val">{{ p.backhandRubberName }}</span>
+                          @if (p.backhandRubberSlug) { <span class="slot-arrow">›</span> }
+                        </button>
+                      }
+                    </div>
+
+                    @if (p.playStyleTags.length > 0) {
+                      <div class="pro-tags">
+                        @for (t of p.playStyleTags.slice(0, 4); track t) {
+                          <span class="pro-tag-chip">{{ t }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (page.totalPages > 1) {
+                <nav class="drill-pagination">
+                  <button type="button" [disabled]="page.page === 0" (click)="goToDrillPage(page.page - 1)">‹ Précédent</button>
+                  <span>Page {{ page.page + 1 }} / {{ page.totalPages }}</span>
+                  <button type="button" [disabled]="page.page + 1 >= page.totalPages" (click)="goToDrillPage(page.page + 1)">Suivant ›</button>
+                </nav>
+              }
+            }
+          }
+        </section>
+      } @else if (ps.topPlayers.length > 0) {
+        <section class="drill-card">
+          <div class="drill-head">
+            <div class="drill-title">
+              <h2>🏆 Top joueurs correspondants</h2>
+              <span class="drill-count">par classement WTT</span>
+            </div>
+          </div>
+          <div class="items-list">
+            @for (p of ps.topPlayers; track p.id) {
+              <div class="pro-card">
+                <div class="pro-head">
+                  <div class="pro-avatar">
+                    @if (p.imagePath) {
+                      <img [src]="resolveImage(p.imagePath)" [alt]="p.name" loading="lazy" />
+                    } @else {
+                      <span>🏓</span>
+                    }
+                  </div>
+                  <div class="pro-meta">
+                    <div class="pro-name-row">
+                      <strong>{{ p.name }}</strong>
+                      @if (p.worldRanking != null) {
+                        <span class="wtt-rank">#{{ p.worldRanking }} WTT</span>
+                      }
+                    </div>
+                    <div class="pro-sub">
+                      @if (p.country) { <span>{{ p.country }}</span> }
+                    </div>
+                  </div>
+                </div>
+                <div class="racket-slots">
+                  @if (p.bladeName) {
+                    <button
+                      type="button"
+                      class="slot-row"
+                      [class.clickable]="!!p.bladeSlug"
+                      [disabled]="!p.bladeSlug"
+                      (click)="openLinkedEquipment('BLADE', p.bladeSlug)">
+                      <span class="slot-tag">Bois</span>
+                      <span class="slot-val">{{ p.bladeName }}</span>
+                      @if (p.bladeSlug) { <span class="slot-arrow">›</span> }
+                    </button>
+                  }
+                  @if (p.forehandRubberName) {
+                    <button
+                      type="button"
+                      class="slot-row"
+                      [class.clickable]="!!p.forehandRubberSlug"
+                      [disabled]="!p.forehandRubberSlug"
+                      (click)="openLinkedEquipment('RUBBER', p.forehandRubberSlug)">
+                      <span class="slot-tag fh">CD</span>
+                      <span class="slot-val">{{ p.forehandRubberName }}</span>
+                      @if (p.forehandRubberSlug) { <span class="slot-arrow">›</span> }
+                    </button>
+                  }
+                  @if (p.backhandRubberName) {
+                    <button
+                      type="button"
+                      class="slot-row"
+                      [class.clickable]="!!p.backhandRubberSlug"
+                      [disabled]="!p.backhandRubberSlug"
+                      (click)="openLinkedEquipment('RUBBER', p.backhandRubberSlug)">
+                      <span class="slot-tag bh">RV</span>
+                      <span class="slot-val">{{ p.backhandRubberName }}</span>
+                      @if (p.backhandRubberSlug) { <span class="slot-arrow">›</span> }
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    } @else if (loadingSummary()) {
+      <div class="state-box">Analyse des joueurs pros en cours...</div>
+    }
+  } @else {
+    <!-- ================= MODE CATALOGUE BOIS / REVÊTEMENTS ================= -->
+    @if (summary(); as s) {
+      <section class="kpi-grid" aria-label="Indicateurs clés">
+        <div class="kpi-card">
+          <span class="kpi-label">{{ scope() === 'BLADE' ? 'Bois analysés' : 'Revêt. analysés' }}</span>
+          <strong class="kpi-val">{{ s.totalMatching.toLocaleString('fr-FR') }}</strong>
+          <span class="kpi-sub">~{{ formatCompactNumber(s.kpis.totalEstimatedSales) }} ventes est.</span>
+        </div>
+
+        @if (scope() === 'BLADE') {
+          <div class="kpi-card">
+            <span class="kpi-label">Poids moyen</span>
+            <strong class="kpi-val">
+              {{ s.kpis.avgWeightGrams != null ? s.kpis.avgWeightGrams.toFixed(1).replace('.', ',') + ' g' : '—' }}
+            </strong>
+            <span class="kpi-sub">{{ s.kpis.expertReviewCoveragePct }}% avis expert</span>
+          </div>
+        } @else {
+          <div class="kpi-card">
+            <span class="kpi-label">Dureté moy.</span>
+            <strong class="kpi-val">
+              {{ s.kpis.avgHardnessDegrees != null ? s.kpis.avgHardnessDegrees.toFixed(1).replace('.', ',') + '°' : '—' }}
+            </strong>
+            <span class="kpi-sub">{{ s.kpis.expertReviewCoveragePct }}% avis expert</span>
+          </div>
+        }
+
+        <div class="kpi-card accent">
+          <span class="kpi-label">Tendance 12m</span>
+          <strong class="kpi-val">
+            {{ s.kpis.avgRecentPopularity != null ? formatRecentPopularity(s.kpis.avgRecentPopularity) : '—' }}
+          </strong>
+          <span class="kpi-sub">Popularité moy.</span>
+        </div>
+      </section>
+
+      <section class="chart-card" [class.loading]="loadingSummary()">
+        <div class="chart-controls">
+          <div class="metric-pills" role="tablist" aria-label="Métrique affichée">
+            <button type="button" role="tab" [class.active]="metric() === 'COUNT'" (click)="setMetric('COUNT')">
+              Modèles
+            </button>
+            <button type="button" role="tab" [class.active]="metric() === 'ESTIMATED_SALES'" (click)="setMetric('ESTIMATED_SALES')">
+              Ventes est.
+            </button>
+            <button type="button" role="tab" [class.active]="metric() === 'AVG_RECENT_POPULARITY'" (click)="setMetric('AVG_RECENT_POPULARITY')">
+              Tendance 12m
+            </button>
+          </div>
+
+          @if (canUseDonut()) {
+            <div class="viz-switch" aria-label="Type de graphique">
+              <button
+                type="button"
+                [class.active]="effectiveChart() === 'HORIZONTAL_BAR'"
+                (click)="setChartType('HORIZONTAL_BAR')"
+                title="Barres horizontales"
+                aria-label="Barres horizontales">
+                ▬
+              </button>
+              <button
+                type="button"
+                [class.active]="effectiveChart() === 'DONUT'"
+                (click)="setChartType('DONUT')"
+                title="Diagramme circulaire"
+                aria-label="Diagramme circulaire">
+                ◔
+              </button>
+            </div>
+          }
+        </div>
+
+        @if (effectiveChart() === 'DONUT') {
+          <app-donut-chart
+            [buckets]="s.buckets"
+            [metric]="metric()"
+            [totalMatching]="s.totalMatching"
+            [selectedKey]="selectedBucket()?.key ?? null"
+            (selectBucket)="onSelectBucket($event)" />
+        } @else {
+          <app-horizontal-bar-chart
+            [buckets]="s.buckets"
+            [metric]="metric()"
+            [selectedKey]="selectedBucket()?.key ?? null"
+            (selectBucket)="onSelectBucket($event)" />
+        }
+
+        @if (!selectedBucket() && s.buckets.length > 0) {
+          <p class="tap-hint">👆 Touchez une barre ou une part pour explorer les modèles correspondants.</p>
+        }
+      </section>
+
+      @if (selectedBucket(); as bucket) {
+        <section class="drill-card">
+          <div class="drill-head">
+            <div class="drill-title">
+              <h2>{{ bucket.label }}</h2>
+              <span class="drill-count">
+                {{ drillResult()?.totalElements ?? bucket.count }}
+                {{ scope() === 'BLADE' ? 'bois' : 'revêtements' }}
+              </span>
+            </div>
+            <button type="button" class="btn-close-drill" (click)="clearDrilldown()" aria-label="Fermer le détail">✕</button>
+          </div>
+
+          <div class="sort-row">
+            <span class="sort-label">Trier :</span>
+            <button type="button" class="sort-pill" [class.active]="drillSortBy() === 'RECENT_POPULARITY'" (click)="setDrillSort('RECENT_POPULARITY')">
+              ⚡ 12 mois
+            </button>
+            <button type="button" class="sort-pill" [class.active]="drillSortBy() === 'ESTIMATED_SALES'" (click)="setDrillSort('ESTIMATED_SALES')">
+              🔥 Ventes
+            </button>
+            <button type="button" class="sort-pill" [class.active]="drillSortBy() === 'NAME'" (click)="setDrillSort('NAME')">
+              A–Z
+            </button>
+          </div>
+
+          @if (loadingDrill()) {
+            <div class="loading-inline">Chargement des modèles...</div>
+          } @else {
+            @if (drillResult(); as page) {
+              <div class="items-list">
+                @for (item of page.items; track item.id) {
+                  <div class="item-row-wrap">
+                    <button type="button" class="item-row" (click)="openEquipment(item)">
+                      <div class="thumb">
+                        @if (item.imagePath) {
+                          <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                        } @else {
+                          <span>{{ item.targetType === 'BLADE' ? '🏓' : '🔴' }}</span>
+                        }
+                      </div>
+                      <div class="item-info">
+                        <div class="item-brand">{{ item.brand }}</div>
+                        <div class="item-name">{{ item.name }}</div>
+                        <div class="item-badges">
+                          @if (item.playStyleCategory) {
+                            <span class="badge cat">{{ formatCategory(item.playStyleCategory) }}</span>
+                          }
+                          @if (item.recentPopularity != null) {
+                            <span class="badge trend">⚡ {{ formatRecentPopularity(item.recentPopularity) }}</span>
+                          }
+                          @if (item.estimatedSales != null) {
+                            <span class="badge">{{ formatEstimatedSales(item.estimatedSales) }}</span>
+                          }
+                          @if (item.subtitle) {
+                            <span class="badge muted">{{ item.subtitle }}</span>
+                          }
+                        </div>
+                      </div>
+                      <span class="row-chev">›</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-match-mini"
+                      [class.matched]="isMatched(item)"
+                      (click)="toggleMatch(item)"
+                      [title]="isMatched(item) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'"
+                      [attr.aria-label]="isMatched(item) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'">
+                      {{ isMatched(item) ? '♥' : '♡' }}
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @if (page.totalPages > 1) {
+                <nav class="drill-pagination">
+                  <button type="button" [disabled]="page.page === 0" (click)="goToDrillPage(page.page - 1)">‹ Précédent</button>
+                  <span>Page {{ page.page + 1 }} / {{ page.totalPages }}</span>
+                  <button type="button" [disabled]="page.page + 1 >= page.totalPages" (click)="goToDrillPage(page.page + 1)">Suivant ›</button>
+                </nav>
+              }
+            }
+          }
+        </section>
+      } @else if (s.topItems.length > 0) {
+        <section class="drill-card">
+          <div class="drill-head">
+            <div class="drill-title">
+              <h2>{{ metric() === 'ESTIMATED_SALES' ? '🔥 Top 5 ventes estimées' : '⚡ Top 5 tendances (12 mois)' }}</h2>
+              <span class="drill-count">dans la sélection</span>
+            </div>
+          </div>
+          <div class="items-list">
+            @for (item of s.topItems; track item.id; let rank = $index) {
+              <div class="item-row-wrap">
+                <button type="button" class="item-row" (click)="openEquipment(item)">
+                  <span class="rank-pill">{{ rank + 1 }}</span>
+                  <div class="thumb">
+                    @if (item.imagePath) {
+                      <img [src]="resolveImage(item.imagePath)" [alt]="item.name" loading="lazy" />
+                    } @else {
+                      <span>{{ item.targetType === 'BLADE' ? '🏓' : '🔴' }}</span>
+                    }
+                  </div>
+                  <div class="item-info">
+                    <div class="item-brand">{{ item.brand }}</div>
+                    <div class="item-name">{{ item.name }}</div>
+                    <div class="item-badges">
+                      @if (item.playStyleCategory) {
+                        <span class="badge cat">{{ formatCategory(item.playStyleCategory) }}</span>
+                      }
+                      @if (item.recentPopularity != null) {
+                        <span class="badge trend">⚡ {{ formatRecentPopularity(item.recentPopularity) }}</span>
+                      }
+                      @if (item.estimatedSales != null) {
+                        <span class="badge">{{ formatEstimatedSales(item.estimatedSales) }}</span>
+                      }
+                    </div>
+                  </div>
+                  <span class="row-chev">›</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-match-mini"
+                  [class.matched]="isMatched(item)"
+                  (click)="toggleMatch(item)"
+                  [title]="isMatched(item) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'"
+                  [attr.aria-label]="isMatched(item) ? 'Retirer de mes Matchs' : 'Ajouter à mes Matchs'">
+                  {{ isMatched(item) ? '♥' : '♡' }}
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    } @else if (loadingSummary()) {
+      <div class="state-box">Calcul des statistiques en cours...</div>
+    }
+  }
+
+  <!-- ================= TIROIR MOBILE DE FILTRES (BOTTOM-SHEET) ================= -->
+  @if (filterDrawerOpen()) {
+    <div class="sheet-backdrop" (click)="filterDrawerOpen.set(false)">
+      <div class="sheet-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Filtres statistiques">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>
+            🎛 Filtres ({{ isProScope() ? 'Joueurs Pros' : (scope() === 'BLADE' ? 'Bois' : 'Revêtements') }})
+          </h2>
+          <button type="button" class="btn-close-drill" (click)="filterDrawerOpen.set(false)" aria-label="Fermer">✕</button>
+        </div>
+
+        <div class="sheet-body">
+          @if (isProScope()) {
+            <!-- Tags de style de jeu -->
+            <div class="filter-block">
+              <h3>Tags de style de jeu</h3>
+              <div class="chip-grid">
+                @for (tag of proFacets()?.tags ?? []; track tag) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProTags().includes(tag)"
+                    (click)="toggleProTag(tag)">
+                    {{ tag }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Classement mondial WTT -->
+            <div class="filter-block">
+              <h3>Classement mondial WTT</h3>
+              <div class="chip-grid">
+                @for (r of rankingRanges; track r.label) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedMaxRank() === r.max"
+                    (click)="setMaxRank(r.max)">
+                    {{ r.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Genre / Style / Prise / Main -->
+            <div class="filter-block">
+              <h3>Profil joueur</h3>
+              <div class="chip-grid">
+                <button type="button" class="filter-chip" [class.active]="selectedProGender() === 'MALE'" (click)="setProGender(selectedProGender() === 'MALE' ? null : 'MALE')">Hommes</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProGender() === 'FEMALE'" (click)="setProGender(selectedProGender() === 'FEMALE' ? null : 'FEMALE')">Femmes</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProStyle() === 'ATTACK'" (click)="setProStyle(selectedProStyle() === 'ATTACK' ? null : 'ATTACK')">Attaquant</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProStyle() === 'DEFENSE'" (click)="setProStyle(selectedProStyle() === 'DEFENSE' ? null : 'DEFENSE')">Défenseur</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProGrip() === 'SHAKEHAND'" (click)="setProGrip(selectedProGrip() === 'SHAKEHAND' ? null : 'SHAKEHAND')">Shakehand</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProGrip() === 'PENHOLD'" (click)="setProGrip(selectedProGrip() === 'PENHOLD' ? null : 'PENHOLD')">Porte-plume</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProHand() === 'RIGHT'" (click)="setProHand(selectedProHand() === 'RIGHT' ? null : 'RIGHT')">Droitier</button>
+                <button type="button" class="filter-chip" [class.active]="selectedProHand() === 'LEFT'" (click)="setProHand(selectedProHand() === 'LEFT' ? null : 'LEFT')">Gaucher</button>
+              </div>
+            </div>
+
+            <!-- Modèle de bois (ex. Butterfly Viscaria) -->
+            <div class="filter-block">
+              <h3>🏓 Modèle de bois</h3>
+              <input
+                type="search"
+                class="brand-search"
+                [ngModel]="proBladeModelSearch()"
+                (ngModelChange)="proBladeModelSearch.set($event)"
+                placeholder="Ex : Butterfly Viscaria, Long 5, Cybershape..." />
+              <div class="chip-grid">
+                @for (m of filteredProBladeModels(); track m) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProBladeModels().includes(m)"
+                    (click)="toggleProBladeModel(m)">
+                    {{ m }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Modèle revêtement CD -->
+            <div class="filter-block">
+              <h3>🔴 Revêtement Coup Droit (CD)</h3>
+              <input
+                type="search"
+                class="brand-search"
+                [ngModel]="proFhModelSearch()"
+                (ngModelChange)="proFhModelSearch.set($event)"
+                placeholder="Ex : Dignics 09C, Hurricane 3, Zyre-03..." />
+              <div class="chip-grid">
+                @for (m of filteredProFhModels(); track m) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProFhModels().includes(m)"
+                    (click)="toggleProFhModel(m)">
+                    {{ m }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Modèle revêtement RV -->
+            <div class="filter-block">
+              <h3>🔵 Revêtement Revers (RV)</h3>
+              <input
+                type="search"
+                class="brand-search"
+                [ngModel]="proBhModelSearch()"
+                (ngModelChange)="proBhModelSearch.set($event)"
+                placeholder="Ex : Tenergy 05, Dignics 05, Zyre-03..." />
+              <div class="chip-grid">
+                @for (m of filteredProBhModels(); track m) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProBhModels().includes(m)"
+                    (click)="toggleProBhModel(m)">
+                    {{ m }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Marques jouées -->
+            <div class="filter-block">
+              <h3>Marques jouées</h3>
+              <div class="chip-grid">
+                @for (b of (proFacets()?.brands ?? []).slice(0, 16); track b) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProBrands().includes(b)"
+                    (click)="toggleProBrand(b)">
+                    {{ b }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Pays -->
+            <div class="filter-block">
+              <h3>Pays</h3>
+              <input
+                type="search"
+                class="brand-search"
+                [ngModel]="proCountrySearch()"
+                (ngModelChange)="proCountrySearch.set($event)"
+                placeholder="Filtrer un pays (ex. France, China, Japan)..." />
+              <div class="chip-grid">
+                @for (c of filteredProCountries(); track c) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedProCountries().includes(c)"
+                    (click)="toggleProCountry(c)">
+                    {{ c }}
+                  </button>
+                }
+              </div>
+            </div>
+          } @else {
+            <!-- Marques catalogue -->
+            <div class="filter-block">
+              <h3>Marques</h3>
+              <input
+                type="search"
+                class="brand-search"
+                [ngModel]="brandSearch()"
+                (ngModelChange)="brandSearch.set($event)"
+                placeholder="Filtrer une marque (ex. Butterfly, Tibhar)..." />
+              <div class="chip-grid">
+                @for (b of filteredBrandOptions(); track b) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedBrands().includes(b)"
+                    (click)="toggleBrand(b)">
+                    {{ b }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="filter-block">
+              <h3>Catégorie</h3>
+              <div class="chip-grid">
+                @for (c of categoryOptions; track c.value) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="selectedCategories().includes(c.value)"
+                    (click)="toggleCategory(c.value)">
+                    {{ c.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (scope() === 'BLADE') {
+              <div class="filter-block">
+                <h3>Construction</h3>
+                <div class="chip-grid">
+                  @for (co of constructionOptions; track co.value) {
+                    <button
+                      type="button"
+                      class="filter-chip"
+                      [class.active]="selectedConstructions().includes(co.value)"
+                      (click)="toggleConstruction(co.value)">
+                      {{ co.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="filter-block">
+                <h3>Tranche de poids</h3>
+                <div class="chip-grid">
+                  @for (w of weightRanges; track w.id) {
+                    <button
+                      type="button"
+                      class="filter-chip"
+                      [class.active]="selectedWeightRangeId() === w.id"
+                      (click)="setWeightRange(w.id)">
+                      {{ w.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if ((facets()?.outerPlies?.length ?? 0) > 0) {
+                <div class="filter-block">
+                  <h3>Pli externe</h3>
+                  <div class="chip-grid">
+                    @for (ply of facets()?.outerPlies ?? []; track ply) {
+                      <button
+                        type="button"
+                        class="filter-chip"
+                        [class.active]="selectedOuterPly() === ply"
+                        (click)="setOuterPly(ply)">
+                        {{ ply }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            } @else {
+              <div class="filter-block">
+                <h3>Type de revêtement</h3>
+                <div class="chip-grid">
+                  @for (rt of rubberTypeOptions; track rt.value) {
+                    <button
+                      type="button"
+                      class="filter-chip"
+                      [class.active]="selectedRubberTypes().includes(rt.value)"
+                      (click)="toggleRubberType(rt.value)">
+                      {{ rt.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="filter-block">
+                <h3>Dureté de mousse</h3>
+                <div class="chip-grid">
+                  @for (h of hardnessRanges; track h.id) {
+                    <button
+                      type="button"
+                      class="filter-chip"
+                      [class.active]="selectedHardnessRangeId() === h.id"
+                      (click)="setHardnessRange(h.id)">
+                      {{ h.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="filter-block">
+                <h3>Surface</h3>
+                <div class="chip-grid">
+                  <button type="button" class="filter-chip" [class.active]="selectedTacky() === null" (click)="setTacky(null)">Toutes</button>
+                  <button type="button" class="filter-chip" [class.active]="selectedTacky() === true" (click)="setTacky(true)">Collante (Tacky)</button>
+                  <button type="button" class="filter-chip" [class.active]="selectedTacky() === false" (click)="setTacky(false)">Non collante</button>
+                </div>
+              </div>
+            }
+
+            <div class="filter-block">
+              <h3>Popularité 12 mois & avis</h3>
+              <div class="chip-grid">
+                @for (p of popularityFloors; track p.label) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.active]="minRecentPopularity() === p.value"
+                    (click)="setMinPopularity(p.value)">
+                    {{ p.label }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.active]="onlyWithExpertReviews()"
+                  (click)="toggleOnlyExpert()">
+                  💬 Avec avis expert
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="sheet-footer">
+          <button
+            type="button"
+            class="btn-sheet-reset"
+            [disabled]="activeFilterCount() === 0"
+            (click)="resetAllFilters()">
+            Réinitialiser
+          </button>
+          <button type="button" class="btn-sheet-apply" (click)="filterDrawerOpen.set(false)">
+            Voir {{ activeTotalMatching() }}
+            {{ isProScope() ? 'joueurs' : (scope() === 'BLADE' ? 'bois' : 'revêtements') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (toast()) {
+    <div class="feedback-toast">{{ toast() }}</div>
+  }
+</div>
