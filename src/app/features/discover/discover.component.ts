@@ -184,15 +184,6 @@ interface SuggestionGroup {
             </div>
 
             <div class="swipe-bar">
-              <button
-                type="button"
-                class="swipe-btn undo"
-                [disabled]="!canGoBack()"
-                (click)="goBack()"
-                aria-label="Revenir à la fiche précédente"
-                title="Revenir à la fiche précédente">
-                ↩ Retour
-              </button>
               <button type="button" class="swipe-btn pass" (click)="passCurrent()" aria-label="Passer">
                 ✕ Passer
               </button>
@@ -542,7 +533,7 @@ interface SuggestionGroup {
       position: sticky;
       bottom: calc(var(--nav-height) + 8px);
       display: grid;
-      grid-template-columns: auto 1fr 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
       padding-top: 2px;
       z-index: 50;
@@ -554,17 +545,6 @@ interface SuggestionGroup {
       font-weight: 800;
       border: 1px solid transparent;
       box-shadow: var(--shadow-md);
-    }
-    .swipe-btn.undo {
-      padding: 0 12px;
-      background: var(--surface);
-      color: var(--text);
-      border-color: var(--border);
-      font-size: 13.5px;
-    }
-    .swipe-btn.undo:disabled {
-      opacity: 0.42;
-      box-shadow: none;
     }
     .swipe-btn.pass {
       background: var(--surface);
