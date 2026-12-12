@@ -21,7 +21,7 @@ import { TinderCardComponent } from '../../shared/components/tinder-card.compone
         @if (fromPlayerSlug(); as playerSlug) {
           <a
             [routerLink]="['/admin']"
-            [queryParams]="{ tab: 'players', player: playerSlug }"
+            [queryParams]="{ tab: 'players', gender: fromPlayerGender() || undefined, player: playerSlug }"
             class="back-link back-player-btn">
             ← {{ fromPlayerName() ? 'Retour vers ' + fromPlayerName() : 'Retour au joueur' }}
           </a>
@@ -151,6 +151,7 @@ export class EquipmentDetailComponent implements OnInit {
   readonly shareStatus = signal<'idle' | 'copied'>('idle');
   readonly fromPlayerSlug = signal<string | null>(null);
   readonly fromPlayerName = signal<string | null>(null);
+  readonly fromPlayerGender = signal<string | null>(null);
 
   private readonly slug = computed(() => this.card()?.blade?.slug ?? this.card()?.rubber?.slug ?? '');
   private readonly brand = computed(() => this.card()?.blade?.brand ?? this.card()?.rubber?.brand ?? '');
@@ -160,6 +161,7 @@ export class EquipmentDetailComponent implements OnInit {
     this.route.queryParamMap.subscribe((qp) => {
       this.fromPlayerSlug.set(qp.get('fromPlayer'));
       this.fromPlayerName.set(qp.get('fromPlayerName'));
+      this.fromPlayerGender.set(qp.get('fromPlayerGender'));
     });
 
     this.route.paramMap.subscribe((params) => {

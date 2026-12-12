@@ -35,6 +35,24 @@
         </button>
       </div>
 
+      <!-- Séparation Hommes / Femmes (Classement WTT) -->
+      @if (activeTab() === 'PLAYER') {
+        <div class="gender-segmented" role="tablist" aria-label="Catégorie Hommes ou Femmes">
+          <button
+            type="button"
+            [class.active]="selectedPlayerGender() === 'MALE'"
+            (click)="switchPlayerGender('MALE')">
+            Hommes · WTT
+          </button>
+          <button
+            type="button"
+            [class.active]="selectedPlayerGender() === 'FEMALE'"
+            (click)="switchPlayerGender('FEMALE')">
+            Femmes · WTT
+          </button>
+        </div>
+      }
+
       <!-- Recherche + bouton filtres sobres -->
       <div class="search-bar">
         <input
@@ -145,7 +163,8 @@
       <!-- Barre Pagination + taille de page -->
       <div class="toolbar-meta">
         <span class="count-label">
-          {{ currentTotalElements() }} {{ activeTab() === 'BLADE' ? 'bois' : activeTab() === 'RUBBER' ? 'revêtements' : 'joueurs pros' }}
+          {{ currentTotalElements() }}
+          {{ activeTab() === 'BLADE' ? 'bois' : activeTab() === 'RUBBER' ? 'revêtements' : (selectedPlayerGender() === 'FEMALE' ? 'joueuses pros' : 'joueurs pros') }}
         </span>
         <label class="page-size-select">
           <span>Par page</span>
@@ -299,7 +318,9 @@
                   <div class="row-name">{{ player.name }}</div>
                   <div class="row-badges">
                     @if (player.worldRanking) {
-                      <span class="badge rank">#{{ player.worldRanking }}</span>
+                      <span class="badge rank">WTT #{{ player.worldRanking }}</span>
+                    } @else if (player.bestWorldRanking) {
+                      <span class="badge rank-ex">Ex-#{{ player.bestWorldRanking }}</span>
                     }
                     @if (player.country) {
                       <span class="badge">{{ player.country }}</span>
@@ -396,8 +417,8 @@
           <!-- Classements -->
           <div class="rank-grid">
             <div class="rank-card">
-              <span class="rank-label">Classement actuel</span>
-              <strong class="rank-value">{{ p.worldRanking ? '#' + p.worldRanking : '—' }}</strong>
+              <span class="rank-label">Classement WTT actuel</span>
+              <strong class="rank-value">{{ p.worldRanking ? '#' + p.worldRanking : 'Non classé' }}</strong>
             </div>
             <div class="rank-card best">
               <span class="rank-label">Meilleur classement</span>

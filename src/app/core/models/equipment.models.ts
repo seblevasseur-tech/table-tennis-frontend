@@ -2,6 +2,8 @@ export type EquipmentTargetType = 'BLADE' | 'RUBBER';
 
 export type CatalogTab = 'BLADE' | 'RUBBER' | 'PLAYER';
 
+export type ProGender = 'MALE' | 'FEMALE';
+
 export type ProPlayingStyle = 'ATTACK' | 'DEFENSE' | 'ALLROUND';
 
 export type ProGrip = 'SHAKEHAND' | 'PENHOLD';
@@ -12,6 +14,7 @@ export interface ProPlayerSummary {
   id: string;
   slug: string;
   name: string;
+  gender: ProGender | null;
   country: string | null;
   playingStyle: ProPlayingStyle | null;
   grip: ProGrip | null;

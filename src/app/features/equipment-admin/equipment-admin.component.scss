@@ -874,7 +874,7 @@ textarea {
 .player-avatar-thumb {
   border-radius: 999px !important;
   overflow: hidden;
-  background: #f1f5f9;
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
 }
 
 .player-avatar-thumb img {
@@ -884,10 +884,41 @@ textarea {
   object-position: top center;
 }
 
+.gender-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+}
+
+.gender-segmented button {
+  min-height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.gender-segmented button.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
 .badge.rank {
   background: #fef3c7;
   color: #92400e;
   font-weight: 800;
+}
+
+.badge.rank-ex {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 700;
 }
 
 .player-detail-scroll {
@@ -914,8 +945,8 @@ textarea {
   border-radius: 999px;
   overflow: hidden;
   flex-shrink: 0;
-  background: #f1f5f9;
-  border: 2px solid #dbeafe;
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  border: 2px solid #bfdbfe;
   display: flex;
   align-items: center;
   justify-content: center;

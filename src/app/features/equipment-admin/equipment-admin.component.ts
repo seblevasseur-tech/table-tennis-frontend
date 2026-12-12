@@ -15,6 +15,7 @@ import {
   PRO_PLAYING_STYLE_OPTIONS,
   PageResult,
   ProEquipmentSlot,
+  ProGender,
   ProGrip,
   ProPlayerDetail,
   ProPlayerSummary,
@@ -91,6 +92,7 @@ export class EquipmentAdminComponent implements OnInit {
   readonly selectedCategory = signal<EquipmentCategory | ''>('');
   readonly selectedConstruction = signal<BladeConstruction | ''>('');
   readonly selectedRubberType = signal<RubberType | ''>('');
+  readonly selectedPlayerGender = signal<ProGender>('MALE');
   readonly selectedPlayerStyle = signal<ProPlayingStyle | ''>('');
   readonly selectedPlayerGrip = signal<ProGrip | ''>('');
   readonly selectedCountry = signal('');
@@ -173,6 +175,10 @@ export class EquipmentAdminComponent implements OnInit {
 
     if (tabParam === 'players' || playerSlug) {
       this.activeTab.set('PLAYER');
+      const genderParam = qp.get('gender')?.toUpperCase();
+      if (genderParam === 'FEMALE' || genderParam === 'MALE') {
+        this.selectedPlayerGender.set(genderParam);
+      }
       this.loadCountries();
       this.loadList();
       if (playerSlug) {
@@ -210,7 +216,7 @@ export class EquipmentAdminComponent implements OnInit {
       this.page.set(0);
       this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: tab === 'PLAYER' ? { tab: 'players' } : {},
+        queryParams: tab === 'PLAYER' ? { tab: 'players', gender: this.selectedPlayerGender() } : {},
         replaceUrl: true,
       });
       if (tab === 'PLAYER') {
@@ -220,6 +226,19 @@ export class EquipmentAdminComponent implements OnInit {
       }
       this.loadList();
     });
+  }
+
+  switchPlayerGender(gender: ProGender): void {
+    if (gender === this.selectedPlayerGender()) return;
+    this.selectedPlayerGender.set(gender);
+    this.selectedPlayer.set(null);
+    this.page.set(0);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: 'players', gender },
+      replaceUrl: true,
+    });
+    this.loadList();
   }
 
   onSearchSubmit(): void {
@@ -330,6 +349,7 @@ export class EquipmentAdminComponent implements OnInit {
       this.api
         .searchProPlayers({
           q: this.queryText(),
+          gender: this.selectedPlayerGender(),
           style: this.selectedPlayerStyle(),
           grip: this.selectedPlayerGrip(),
           country: this.selectedCountry(),
@@ -379,11 +399,17 @@ export class EquipmentAdminComponent implements OnInit {
       this.api.getProPlayerBySlug(slug).subscribe({
         next: (detail) => {
           this.selectedPlayer.set(detail);
+          if (detail.gender === 'MALE' || detail.gender === 'FEMALE') {
+            if (detail.gender !== this.selectedPlayerGender()) {
+              this.selectedPlayerGender.set(detail.gender);
+              this.loadList();
+            }
+          }
           this.loadingDetail.set(false);
           if (syncUrl) {
             this.router.navigate([], {
               relativeTo: this.route,
-              queryParams: { tab: 'players', player: detail.slug },
+              queryParams: { tab: 'players', gender: this.selectedPlayerGender(), player: detail.slug },
               replaceUrl: true,
             });
           }
@@ -403,6 +429,7 @@ export class EquipmentAdminComponent implements OnInit {
       queryParams: {
         fromPlayer: player.slug,
         fromPlayerName: player.name,
+        fromPlayerGender: player.gender ?? this.selectedPlayerGender(),
       },
     });
   }
@@ -547,7 +574,7 @@ export class EquipmentAdminComponent implements OnInit {
     if (wasPlayer && this.activeTab() === 'PLAYER') {
       this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { tab: 'players' },
+        queryParams: { tab: 'players', gender: this.selectedPlayerGender() },
         replaceUrl: true,
       });
     }

@@ -10,6 +10,7 @@ import {
   EquipmentCategory,
   EquipmentTargetType,
   PageResult,
+  ProGender,
   ProGrip,
   ProPlayerDetail,
   ProPlayerSummary,
@@ -167,6 +168,7 @@ export class EquipmentApiService {
 
   searchProPlayers(filters: {
     q?: string;
+    gender?: ProGender | '';
     style?: ProPlayingStyle | '';
     grip?: ProGrip | '';
     country?: string;
@@ -175,6 +177,7 @@ export class EquipmentApiService {
   }): Observable<PageResult<ProPlayerSummary>> {
     let params = new HttpParams().set('page', filters.page).set('size', filters.size);
     if (filters.q?.trim()) params = params.set('q', filters.q.trim());
+    if (filters.gender) params = params.set('gender', filters.gender);
     if (filters.style) params = params.set('style', filters.style);
     if (filters.grip) params = params.set('grip', filters.grip);
     if (filters.country) params = params.set('country', filters.country);
